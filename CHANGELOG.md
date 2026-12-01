@@ -7,6 +7,7 @@ All notable changes to this project are documented in this file. The format is b
 ### Changed
 
 - The data folder is now called `app.midnight`. The old folder `app.midnight.desktop` is moved on the next start
+- Multi-line text fields grow with their content
 
 ## [0.2.2] - 2026-11-27
 

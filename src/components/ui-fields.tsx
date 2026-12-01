@@ -3,6 +3,7 @@ import {
   Fragment,
   isValidElement,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -521,8 +522,25 @@ export function PickSelect({
   );
 }
 
-export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cx(FIELD, fieldWidth(className), "min-h-[72px] py-1.5 leading-relaxed", className)} {...rest} />;
+function fit(el: HTMLTextAreaElement) {
+  if (!el.scrollHeight) return;
+  el.style.height = "auto";
+  el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+}
+
+export function Textarea({ className, value, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    if (ref.current) fit(ref.current);
+  }, [value]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => fit(el));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return <textarea ref={ref} rows={2} className={cx(FIELD, fieldWidth(className), "resize-none overflow-hidden py-1.5 leading-relaxed", className)} value={value} {...rest} />;
 }
 
 function textOf(node: ReactNode): string {
