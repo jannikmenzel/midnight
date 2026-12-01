@@ -48,12 +48,15 @@ pub fn run_once(db: &Db, files_dir: &Path) -> AppResult<JobReport> {
     })
 }
 
-pub fn spawn(db: Db, files_dir: PathBuf) {
-    std::thread::spawn(move || loop {
-        if let Err(e) = run_once(&db, &files_dir) {
-            eprintln!("[jobs] {e}");
+pub fn spawn(db: Db, files_dir: PathBuf, data_dir: PathBuf) {
+    std::thread::spawn(move || {
+        crate::sync::wait_for_first_sync(&data_dir);
+        loop {
+            if let Err(e) = run_once(&db, &files_dir) {
+                eprintln!("[jobs] {e}");
+            }
+            std::thread::sleep(INTERVAL);
         }
-        std::thread::sleep(INTERVAL);
     });
 }
 

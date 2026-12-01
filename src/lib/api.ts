@@ -49,6 +49,28 @@ export interface Settings {
   tax_overrides: Record<string, TaxOverrides>;
 }
 
+export type SyncMode = "auto" | "keep_local" | "keep_remote";
+export type SyncOutcome = "up_to_date" | "uploaded" | "downloaded" | "conflict";
+
+export interface SyncInfo {
+  url: string;
+  user: string;
+  has_password: boolean;
+  configured: boolean;
+  synced_at: string | null;
+}
+
+export interface SyncInput {
+  url: string;
+  user: string;
+  password: string | null;
+}
+
+export interface SyncReport {
+  outcome: SyncOutcome;
+  info: SyncInfo;
+}
+
 export interface Release {
   version: string;
   notes: { title: string; items: string[] }[];
@@ -723,6 +745,10 @@ export const api = {
   quitApp: () => invoke<void>("quit_app"),
   autostartEnabled: () => invoke<boolean>("autostart_enabled"),
   setAutostart: (enabled: boolean) => invoke<boolean>("set_autostart", { enabled }),
+  syncSettings: () => invoke<SyncInfo>("sync_settings"),
+  saveSyncSettings: (input: SyncInput) => invoke<SyncInfo>("save_sync_settings", { input }),
+  syncNow: (mode: SyncMode) => invoke<SyncReport>("sync_now", { mode }),
+
   updateStatus: () => invoke<UpdateStatus>("update_status"),
   checkUpdate: () => invoke<Release | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),

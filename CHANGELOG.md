@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- Sync between devices through a WebDAV folder, for example on a NAS, under Settings / Data / Sync. The database and all files travel together, user name and password are kept in the secure storage of the system, and a conflict asks which version to keep
+
 ### Changed
 
 - The data folder is now called `app.midnight`. The old folder `app.midnight.desktop` is moved on the next start

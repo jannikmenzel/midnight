@@ -18,6 +18,8 @@ import { useTick } from "./lib/hooks";
 import { AppContext, TIMER_EVENT, UPDATE_EVENT, useMenuBarTimerChanged, type Route, type RouteParams, type Theme } from "./lib/nav";
 import { cx } from "./components/ui";
 import { CommandPalette } from "./components/CommandPalette";
+import { SyncConflict } from "./components/SyncConflict";
+import { useAutoSync } from "./lib/sync";
 import { NotificationsButton, NotificationsPanel, useNotifications } from "./components/Notifications";
 import { UpdateHint, useUpdate } from "./components/Update";
 import { Tour } from "./components/Tour";
@@ -121,6 +123,8 @@ export default function App() {
   useEffect(() => {
     reloadSettings();
   }, [reloadSettings]);
+
+  useAutoSync();
 
   useEffect(() => {
     api
@@ -337,6 +341,7 @@ export default function App() {
       <NotificationsPanel state={notifications} update={update} />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onStartTour={() => setTourOpen(true)} />
       <Tour open={tourOpen} onClose={() => setTourOpen(false)} />
+      <SyncConflict />
     </AppContext.Provider>
   );
 }

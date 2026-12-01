@@ -4,6 +4,9 @@ use crate::error::AppResult;
 pub async fn reset_all_data(state: &AppState) -> AppResult<()> {
     let conn = state.conn()?;
     db::reset(&conn)?;
+    if let Some(dir) = state.files_dir.parent() {
+        crate::sync::forget_state(dir)?;
+    }
     if state.files_dir.exists() {
         std::fs::remove_dir_all(&state.files_dir)?;
     }

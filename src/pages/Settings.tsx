@@ -10,6 +10,7 @@ import { Badge, Button, Card, CardBody, CurrencySelect, Dialog, ErrorNote, Field
 import { isLang, lang, LANGUAGES, setLang, t } from "../lib/i18n";
 import { IS_MAC } from "../lib/platform";
 import LatexTemplates from "../components/LatexTemplates";
+import { SyncCard } from "../components/SyncCard";
 import { CountrySelect, PlaceInput } from "../components/fields";
 import { PIN_CHANGED, PIN_LENGTH, PinInput, PinScreen, usePinCooldown } from "../components/LockScreen";
 
@@ -590,6 +591,7 @@ function DataTab() {
           </Button>
         </CardBody>
       </Card>
+      <SyncCard />
       <Card title={t("Background jobs")}>
         <CardBody>
           <p className="text-xs text-muted">{t("Run every 15 minutes: mark overdue invoices and book recurring expenses.")}</p>

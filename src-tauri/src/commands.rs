@@ -156,7 +156,10 @@ macro_rules! commands {
                 crate::updater::install_update,
                 crate::files::open_path,
                 crate::files::reveal_data_dir,
-                crate::files::reveal_latex_dir
+                crate::files::reveal_latex_dir,
+                crate::sync::sync_settings,
+                crate::sync::save_sync_settings,
+                crate::sync::sync_now
             ]
         }
     };

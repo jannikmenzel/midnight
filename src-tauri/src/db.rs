@@ -20,7 +20,7 @@ pub struct AppState {
 impl AppState {
     pub fn new(conn: Connection, files_dir: PathBuf) -> AppResult<Self> {
         ensure_file_dirs(&files_dir)?;
-        rebase_file_paths(&conn, &files_dir)?;
+        rebase_file_paths(&conn, &files_dir, false)?;
         Ok(Self {
             db: Arc::new(Mutex::new(conn)),
             files_dir,
@@ -32,7 +32,7 @@ impl AppState {
     }
 }
 
-fn rebase_file_paths(conn: &Connection, files_dir: &Path) -> AppResult<()> {
+pub fn rebase_file_paths(conn: &Connection, files_dir: &Path, always: bool) -> AppResult<()> {
     for (table, col) in [
         ("documents", "path"),
         ("receipts", "path"),
@@ -45,13 +45,16 @@ fn rebase_file_paths(conn: &Connection, files_dir: &Path) -> AppResult<()> {
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<Result<_, _>>()?;
         for (id, path) in rows {
-            if Path::new(&path).exists() {
+            if !always && Path::new(&path).exists() {
                 continue;
             }
-            let Some(i) = path.rfind("/files/") else {
+            let normalized = path.replace('\\', "/");
+            let Some(i) = normalized.rfind("/files/") else {
                 continue;
             };
-            let rebased = files_dir.join(&path[i + "/files/".len()..]);
+            let rebased = normalized[i + "/files/".len()..]
+                .split('/')
+                .fold(files_dir.to_path_buf(), |dir, part| dir.join(part));
             if rebased.exists() {
                 conn.execute(
                     &format!("UPDATE {table} SET {col} = ?2 WHERE id = ?1"),
@@ -101,6 +104,35 @@ pub fn open_in_memory() -> AppResult<Connection> {
     configure(&conn)?;
     migrate(&conn)?;
     Ok(conn)
+}
+
+pub fn restore(source: &Connection, target: &mut Connection) -> AppResult<()> {
+    check_restorable(source)?;
+    rusqlite::backup::Backup::new(source, target)?.run_to_completion(
+        256,
+        std::time::Duration::ZERO,
+        None,
+    )?;
+    configure(target)?;
+    migrate(target)
+}
+
+pub fn check_restorable(source: &Connection) -> AppResult<()> {
+    let version: i64 = source.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if version as usize > MIGRATIONS.len() {
+        return Err(msg(tr!(
+            "This data comes from a newer version of Midnight. Please update Midnight on this device first.",
+            "Diese Daten stammen von einer neueren Midnight-Version. Bitte zuerst Midnight auf diesem Gerät aktualisieren."
+        )));
+    }
+    let check: String = source.query_row("PRAGMA quick_check", [], |r| r.get(0))?;
+    if check != "ok" {
+        return Err(msg(tr!(
+            "The synced data is damaged",
+            "Die synchronisierten Daten sind beschädigt"
+        )));
+    }
+    Ok(())
 }
 
 fn configure(conn: &Connection) -> AppResult<()> {

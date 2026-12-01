@@ -24,8 +24,10 @@ mod products;
 mod reports;
 mod schedule;
 mod search;
+mod secrets;
 mod security;
 mod settings;
+mod sync;
 mod tax;
 mod tax_export;
 mod templates;
@@ -181,7 +183,7 @@ pub fn run() {
             db::localize_default_categories(&conn)?;
             templates::init(&data_dir.join("files"), db::legacy_latex_dir(&conn)?)?;
             let state = db::AppState::new(conn, data_dir.join("files"))?;
-            jobs::spawn(state.db.clone(), state.files_dir.clone());
+            jobs::spawn(state.db.clone(), state.files_dir.clone(), data_dir.clone());
             #[cfg(target_os = "macos")]
             {
                 tray::init(app.handle(), state.db.clone())?;
@@ -233,6 +235,26 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while running Midnight")
         .run(|app, event| {
+            #[cfg(desktop)]
+            if let tauri::RunEvent::ExitRequested { api, code, .. } = &event {
+                static CHECKED: std::sync::atomic::AtomicBool =
+                    std::sync::atomic::AtomicBool::new(false);
+                if !CHECKED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    if let Ok(dir) = sync::data_dir(app) {
+                        if sync::has_changes(&app.state::<db::AppState>(), &dir) {
+                            api.prevent_exit();
+                            let app = app.clone();
+                            let code = code.unwrap_or(0);
+                            std::thread::spawn(move || {
+                                let _ =
+                                    sync::run(&app.state::<db::AppState>(), &dir, sync::Mode::Auto);
+                                app.exit(code);
+                            });
+                            return;
+                        }
+                    }
+                }
+            }
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = event {
                 tray::show_main(app);
