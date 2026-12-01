@@ -97,7 +97,7 @@ A different data directory can be set via `MIDNIGHT_DATA_DIR`. New backend comma
 
 ## Data
 
-Data is stored in `~/Library/Application Support/app.midnight.desktop/` on macOS, `%APPDATA%\app.midnight.desktop\` on Windows and `~/.local/share/app.midnight.desktop/` on Linux: the database `midnight.db` and the `files/` folder with receipts, invoice PDFs and documents. Back up this folder to keep your data safe.
+Data is stored in `~/Library/Application Support/app.midnight/` on macOS, `%APPDATA%\app.midnight\` on Windows and `~/.local/share/app.midnight/` on Linux: the database `midnight.db` and the `files/` folder with receipts, invoice PDFs and documents. Back up this folder to keep your data safe.
 
 ## Contributing
 

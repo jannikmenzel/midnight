@@ -152,14 +152,16 @@ fn data_dir() -> AppResult<PathBuf> {
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
     };
-    Ok(base
+    let dir = base
         .ok_or_else(|| {
             msg(tr!(
                 "Cannot determine the data directory, set MIDNIGHT_DATA_DIR",
                 "Datenverzeichnis nicht ermittelbar, MIDNIGHT_DATA_DIR setzen"
             ))
         })?
-        .join(identifier))
+        .join(identifier);
+    crate::files::move_legacy_data_dir(&dir)?;
+    Ok(dir)
 }
 
 fn open_state() -> AppResult<AppState> {

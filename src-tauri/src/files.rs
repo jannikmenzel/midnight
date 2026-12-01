@@ -15,6 +15,14 @@ pub struct StoredFile {
     pub content_type: String,
 }
 
+pub fn move_legacy_data_dir(dir: &Path) -> std::io::Result<()> {
+    let legacy = dir.with_file_name("app.midnight.desktop");
+    if !dir.exists() && legacy.is_dir() {
+        std::fs::rename(legacy, dir)?;
+    }
+    Ok(())
+}
+
 pub fn store_file(files_dir: &Path, sub: &str, src: &str) -> AppResult<StoredFile> {
     let src_path = PathBuf::from(src);
     let name = src_path

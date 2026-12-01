@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The data folder is now called `app.midnight`. The old folder `app.midnight.desktop` is moved on the next start
+
 ## [0.2.2] - 2026-11-27
 
 ### Changed
