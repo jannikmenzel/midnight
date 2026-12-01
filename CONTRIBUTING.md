@@ -18,8 +18,6 @@ npm run tauri dev
 
 `npm install` also sets up the Git hooks. Before each commit they run the checks below.
 
-To keep your real bookkeeping data separate while developing, the MCP server honours `MIDNIGHT_DATA_DIR`.
-
 ## Checks
 
 Please make sure these pass before opening a pull request. CI runs the same checks.
@@ -39,6 +37,32 @@ The third-party license notices bundled with the app are generated during the re
 cargo install cargo-about --locked --features cli
 scripts/third_party_notices.sh
 ```
+
+## Code layout
+
+- The database schema lives in `src-tauri/migrations/`. Every schema change goes into a new file named after the version that ships it and is registered in `ALL` in `src-tauri/src/migrations.rs`.
+- Backend commands are registered in `src-tauri/src/commands.rs`. Each entry there becomes both a Tauri command and an MCP tool.
+- `scripts/demo-data.mjs` fills a data folder with fictional data for screenshots.
+
+To run the MCP server from source against a separate data folder:
+
+```bash
+cd src-tauri && cargo build --release --bin midnight-mcp
+claude mcp add midnight -e MIDNIGHT_DATA_DIR=/path/to/demo -- "$PWD/target/release/midnight-mcp"
+```
+
+In development, `MIDNIGHT_FAKE_UPDATE=0.2.0 npm run tauri dev` offers a fake version at startup and on **Check now** instead of asking GitHub.
+
+## Releases
+
+Pushing a `v*` tag builds macOS, Windows and Linux in GitHub Actions (`.github/workflows/release.yml`) and creates a draft release. Installed apps pick up the update once the draft is published. The workflow needs these repository secrets:
+
+| Secret | Content |
+| --- | --- |
+| `TAURI_SIGNING_PRIVATE_KEY` | Private key that signs the updates, created with `npm run tauri signer generate` |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Its password, if the key has one |
+
+The public updater key is in `plugins.updater` in `src-tauri/tauri.conf.json`. It must stay the same for the lifetime of the app, otherwise installed apps can no longer update.
 
 ## License
 

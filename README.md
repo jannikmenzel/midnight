@@ -12,6 +12,8 @@
 
 </div>
 
+Midnight handles invoices, expenses, time tracking and the tax estimate without a cloud account. It is the bookkeeping sibling of [Midas](https://github.com/jannikmenzel/midas).
+
 <img src="docs/screenshots/overview.webp" alt="Midnight overview with income, expenses, cash flow chart, tax forecast and outstanding invoices" />
 
 ## Features
@@ -27,7 +29,7 @@
 | Vault | Document storage with document type, customer and tags, full-text search in PDF text |
 | Reports | Monthly trend, margin, categories, forecast for the next three months |
 | Tax | Annual income tax estimate: self-employment, employment, home office allowance, volunteering, health insurance, special expenses, hints on deadlines and limits, ZIP export with profit statement, lists, invoices and receipts |
-| Other | ⌘K / Ctrl+K search, notifications, background jobs every 15 minutes, light and dark theme, English and German UI |
+| Other | App lock with PIN and Touch ID, sync between devices through a WebDAV folder on your own NAS, MCP server for Claude and other AI assistants, ⌘K / Ctrl+K search, notifications, background jobs every 15 minutes, light and dark theme, English and German UI |
 
 ## Screenshots
 
@@ -46,73 +48,45 @@ All screenshots show fictional demo data.
 
 All downloads are on [Releases](https://github.com/jannikmenzel/midnight/releases).
 
-**macOS:** download the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`) and drag Midnight into **Applications**. The app is not notarized by Apple, so macOS blocks it on first launch. Open **System Settings / Privacy & Security** and click **Open Anyway**, or remove the quarantine flag:
+- **macOS:** open the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`) and drag Midnight into **Applications**. The app is not notarized, so allow it once under **System Settings / Privacy & Security / Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/Midnight.app`.
+- **Windows:** run the `x64-setup.exe`. It installs for the current user without admin rights. The installer is not signed, so click **More info / Run anyway** if SmartScreen warns.
+- **Linux:** make the `.AppImage` executable with `chmod +x`, or install the `.deb` with `sudo apt install ./Midnight_*_amd64.deb`. Prefer the `.deb` for the MCP server, because the AppImage runs from a different path on every start.
 
-```bash
-xattr -dr com.apple.quarantine /Applications/Midnight.app
-```
+Invoices and timesheets are typeset with LaTeX, so PDFs need `xelatex`: [MacTeX](https://www.tug.org/mactex/) on macOS, [MiKTeX](https://miktex.org/) or TeX Live on Windows, `sudo apt install texlive-xetex texlive-latex-extra texlive-lang-german` on Debian or Ubuntu.
 
-**Windows:** run the `x64-setup.exe`. It installs for the current user without admin rights. The installer is not signed, so SmartScreen may warn on first launch. Click **More info / Run anyway**.
+Midnight offers new versions from GitHub Releases by itself. This can be turned off in **Settings / General / Updates**. The menu bar timer and Touch ID are only available on macOS.
 
-**Linux:** use the `.AppImage` (make it executable with `chmod +x`) or install the `.deb` with `sudo apt install ./Midnight_*_amd64.deb`. For the MCP server, prefer the `.deb`, because the AppImage runs from a different path on every start.
+## Privacy and data
 
-Midnight checks GitHub Releases for new versions and offers to install them. The check can be turned off in **Settings / General / Updates**. The menu bar timer and Touch ID are only available on macOS.
+Midnight has no account, no server and no tracking. Your data lives in the data folder: `~/Library/Application Support/app.midnight/` on macOS, `%APPDATA%\app.midnight\` on Windows and `~/.local/share/app.midnight/` on Linux. It holds the database `midnight.db` and the `files/` folder with receipts, invoice PDFs and documents. Back up this folder.
 
-**Required for PDFs:** install a LaTeX distribution with `xelatex`: [MacTeX](https://www.tug.org/mactex/) on macOS, [MiKTeX](https://miktex.org/) or TeX Live on Windows, and on Debian or Ubuntu `sudo apt install texlive-xetex texlive-latex-extra texlive-lang-german`. Invoices and timesheets are typeset with LaTeX. Without it, no PDFs can be created.
+Midnight only goes online for:
 
-## Development
+- **Updates:** a check on GitHub Releases.
+- **Sync:** off by default. Midnight copies the database and the `files/` folder to a WebDAV folder you choose under **Settings / Data / Sync**, for example on your NAS, and asks which version to keep when both sides changed. Use a server user limited to that folder, and a VPN instead of an open port for access from outside.
 
-Requirements: Node 20+ and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system (Xcode Command Line Tools on macOS, MSVC build tools on Windows, WebKitGTK on Linux). The Rust version is pinned in `rust-toolchain.toml`.
-
-```bash
-npm install
-npm run tauri dev
-npm run tauri build
-npm run build
-cd src-tauri && cargo test
-```
-
-Releases for macOS, Windows and Linux are built by GitHub Actions when a `v*` tag is pushed (`.github/workflows/release.yml`) and published as a draft release. The workflow signs the update archive and needs the repository secret `TAURI_SIGNING_PRIVATE_KEY`, plus `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key has a password. Installed apps pick up an update once the draft is published. In development, `MIDNIGHT_FAKE_UPDATE=0.2.0 npm run tauri dev` offers a fake version at startup and on **Check now** instead of asking GitHub.
-
-The database schema lives in `src-tauri/migrations/`. New schema changes go into an additional file named after the version that ships them and are registered in `ALL` in `src-tauri/src/migrations.rs`.
+Passwords are kept in the secure storage of the system. The optional app lock uses a 5-digit PIN plus Touch ID, applies to each device on its own and cannot be reset when the PIN is forgotten.
 
 ## MCP server
 
-`midnight-mcp` exposes the app's features as MCP tools over stdio, for both reading and writing. It works directly on the same database and also runs while the app is closed. Updates with missing fields are rejected, and only draft invoices can be changed or deleted through it. Resetting all data is only possible inside the app. Under Settings → General → MCP server, access can be limited to reading, and customer data can be kept out of every tool result.
-
-The installed app ships with the server. Settings → General → MCP server shows its path on your system. On macOS:
+`midnight-mcp` offers the app's features as MCP tools for Claude and other AI assistants. It reads and writes the same database, also while the app is closed. Only draft invoices can be changed or deleted through it, and resetting all data is only possible inside the app. **Settings / General / MCP server** shows the path of the server, can limit access to reading and can keep customer data out of every result. On macOS:
 
 ```bash
 claude mcp add midnight -- /Applications/Midnight.app/Contents/MacOS/midnight-mcp
 ```
 
-From source:
-
-```bash
-cd src-tauri && cargo build --release --bin midnight-mcp
-claude mcp add midnight -- "$PWD/target/release/midnight-mcp"
-```
-
-A different data directory can be set via `MIDNIGHT_DATA_DIR`. New backend commands are registered in `src-tauri/src/commands.rs`. Each entry there becomes both a Tauri command and an MCP tool.
-
-## Data
-
-Data is stored in `~/Library/Application Support/app.midnight/` on macOS, `%APPDATA%\app.midnight\` on Windows and `~/.local/share/app.midnight/` on Linux: the database `midnight.db` and the `files/` folder with receipts, invoice PDFs and documents. Back up this folder to keep your data safe.
-
 ## Contributing
 
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and conventions. Notable changes are listed in [CHANGELOG.md](CHANGELOG.md). Please never attach real invoices, receipts or tax data to issues.
+Contributions are welcome. Setup, checks and releases are described in [CONTRIBUTING.md](CONTRIBUTING.md), notable changes in [CHANGELOG.md](CHANGELOG.md). Please never attach real invoices, receipts or tax data to issues.
 
 ## License
 
 Copyright (c) 2026 Jannik Menzel. Licensed under AGPL-3.0, see `LICENSE`.
 
-Third-party components:
-
-- **Postal codes:** The offline postcode and town suggestions use data from [GeoNames](https://www.geonames.org/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (see `src-tauri/data/README.md`).
+- **Postal codes:** the offline postcode and town suggestions use data from [GeoNames](https://www.geonames.org/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (see `src-tauri/data/README.md`).
 - **Interface fonts:** Hedvig Letters Serif and JetBrains Mono, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
 - **LaTeX template fonts:** Inter, Poppins and JetBrains Mono in `src-tauri/templates/Fonts/`, licensed under the [SIL Open Font License 1.1](https://openfontlicense.org).
-- **Libraries:** All Rust crates and npm packages shipped with the app are listed with their licenses in `THIRD_PARTY_NOTICES.txt`, which is bundled inside `Midnight.app` together with `LICENSE`. The file is generated during the release build by `scripts/third_party_notices.sh`.
+- **Libraries:** all Rust crates and npm packages shipped with the app are listed with their licenses in `THIRD_PARTY_NOTICES.txt`, which is bundled with the app.
 
 ## Acknowledgements
 
