@@ -2476,7 +2476,7 @@ dependencies = [
 
 [[package]]
 name = "midnight"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "android-native-keyring-store",
  "apple-native-keyring-store",
