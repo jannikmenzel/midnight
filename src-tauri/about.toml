@@ -12,6 +12,7 @@ accepted = [
     "Apache-2.0",
     "BSL-1.0",
     "MPL-2.0",
+    "CDLA-Permissive-2.0",
 ]
 targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"]
 ignore-dev-dependencies = true
