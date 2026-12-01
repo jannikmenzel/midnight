@@ -724,11 +724,11 @@ export default function Tracker() {
               </Field>
               {projectDraft.pricing === "hourly" ? (
                 <Field label={t("Hourly rate")}>
-                  <Input value={projectDraft.rate} onChange={(e) => setProjectDraft({ ...projectDraft, rate: e.target.value })} placeholder={centsToInput(9500)} />
+                  <Input value={projectDraft.rate} onChange={(e) => setProjectDraft({ ...projectDraft, rate: e.target.value })} />
                 </Field>
               ) : (
                 <Field label={t("Fixed price")}>
-                  <Input value={projectDraft.fixedPrice} onChange={(e) => setProjectDraft({ ...projectDraft, fixedPrice: e.target.value })} placeholder={centsToInput(350000)} />
+                  <Input value={projectDraft.fixedPrice} onChange={(e) => setProjectDraft({ ...projectDraft, fixedPrice: e.target.value })} />
                 </Field>
               )}
               <Field label={t("Budget (hours)")}>

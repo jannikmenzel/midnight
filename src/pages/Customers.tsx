@@ -184,7 +184,7 @@ function CustomerSheet({ customer, onClose, onSaved }: { customer: Customer | nu
               <Input {...text("vat_number")} />
             </Field>
             <Field label={t("Leitweg-ID")} hint={t("For public-sector clients (XRechnung)")}>
-              <Input {...text("leitweg_id")} placeholder="04011000-12345-67" />
+              <Input {...text("leitweg_id")} />
             </Field>
             <div className="grid grid-cols-2 gap-x-6">
               <Field label={t("Payment terms (days)")}>

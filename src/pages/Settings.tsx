@@ -515,7 +515,6 @@ function CompanyTab() {
             min={0}
             max={168}
             step={0.5}
-            placeholder="40"
             value={form.weekly_hours_limit > 0 ? form.weekly_hours_limit : ""}
             onChange={(e) => set("weekly_hours_limit", Math.min(168, Math.max(0, Number(e.target.value) || 0)))}
           />

@@ -413,7 +413,7 @@ export function InvoiceEditor({
               <div className="divide-y divide-line">
                 {lines.map((l, i) => (
                   <div key={i} className="grid grid-cols-[minmax(0,1fr)_72px_72px_104px_104px_32px] items-center gap-2 px-3 py-2">
-                    <Input value={l.name} onChange={(e) => setLine(i, { name: e.target.value })} placeholder={t("Service, e.g. Concept (01/09–15/09/26)")} disabled={locked} />
+                    <Input value={l.name} onChange={(e) => setLine(i, { name: e.target.value })} disabled={locked} />
                     <Input value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} className="tabular-nums text-right" disabled={locked} />
                     <UnitSelect value={l.unit} onChange={(unit) => setLine(i, { unit })} disabled={locked} />
                     <Input value={l.price} onChange={(e) => setLine(i, { price: e.target.value })} placeholder={centsToInput(0)} className="tabular-nums text-right" disabled={locked} />

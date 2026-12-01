@@ -135,7 +135,7 @@ function DocumentSheet({
               </Select>
             </Field>
             <Field label={t("Document type")}>
-              <Input list="vault-doc-types" value={docType} onChange={(e) => setDocType(e.target.value)} placeholder={t("e.g. Contract")} />
+              <Input list="vault-doc-types" value={docType} onChange={(e) => setDocType(e.target.value)} />
               <datalist id="vault-doc-types">
                 {typeSuggestions.map((t) => (
                   <option key={t} value={t} />
