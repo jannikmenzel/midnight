@@ -1,13 +1,10 @@
 import { useEffect, useState } from "react";
 import { ask, open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { CircleAlert, Download, ExternalLink, FileText, Paperclip, Pause, Play, Plus, Receipt as ReceiptIcon, Repeat, Tags, Trash2, Upload, X } from "lucide-react";
-import { api, errorMessage, type Category, type ExpenseRecurring, type ExpenseRecurringUpdate, type LedgerFilter, type Receipt } from "../lib/api";
-import { addDays, centsToInput, date, FREQUENCY_LABELS, nextRepeatDate, parseMoney, todayIso } from "../lib/format";
-import { useAsync, useDebounced, useFileDrop } from "../lib/hooks";
+import { errorMessage, addDays, centsToInput, date, parseMoney, todayIso, useAsync, useDebounced, useFileDrop, Amount, AnimatedMoney, Badge, Button, Card, CategoryBadge, Checkbox, DateInput, Empty, ErrorNote, Field, IconButton, Input, Kpi, PageHeader, PercentInput, PickSelect, Select, Sheet, Skeleton, Tabs, Textarea, cx, useToast, type PickOption, t, maskName, maskText } from "@mid/ui";
+import { api, type Category, type ExpenseRecurring, type ExpenseRecurringUpdate, type LedgerFilter, type Receipt } from "../lib/api";
+import { FREQUENCY_LABELS, nextRepeatDate } from "../lib/format";
 import { useApp } from "../lib/nav";
-import { Amount, AnimatedMoney, Badge, Button, Card, CategoryBadge, Checkbox, DateInput, Empty, ErrorNote, Field, IconButton, Input, Kpi, PageHeader, PercentInput, PickSelect, Select, Sheet, Skeleton, Tabs, Textarea, cx, useToast, type PickOption } from "../components/ui";
-import { t } from "../lib/i18n";
-import { customer, maskText } from "../lib/privacy";
 
 const PAGE = 300;
 const RECEIPT_TYPES = [{ name: t("Receipts"), extensions: ["pdf", "png", "jpg", "jpeg", "heic"] }];
@@ -771,7 +768,7 @@ export default function Ledger() {
                     <td className="tabular-nums py-2.5 pl-4 text-muted">{date(e.date)}</td>
                     <td className="max-w-0 py-2.5 pr-3">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate">{e.kind === "income" ? customer(e.name) : e.name}</span>
+                        <span className="truncate">{e.kind === "income" ? maskName(e.name) : e.name}</span>
                         {e.recurring && <Repeat className="size-3 shrink-0 text-muted" aria-label={t("Recurring")} />}
                         {e.kind === "expense" &&
                           (e.receipt_count > 0 ? (

@@ -4,29 +4,13 @@ use serde_json::Value;
 use crate::db::{load_settings, store_settings};
 use crate::error::AppResult;
 use crate::places::country_from_text;
-
-pub struct Migration {
-    pub sql: &'static str,
-    pub data: Option<fn(&Connection) -> AppResult<()>>,
-}
+use mid_core::Migration;
 
 pub const ALL: &[Migration] = &[
-    Migration {
-        sql: include_str!("../migrations/0.1.0.sql"),
-        data: None,
-    },
-    Migration {
-        sql: include_str!("../migrations/0.1.1.sql"),
-        data: Some(v0_1_1),
-    },
-    Migration {
-        sql: include_str!("../migrations/0.1.4.sql"),
-        data: Some(v0_1_4),
-    },
-    Migration {
-        sql: include_str!("../migrations/0.1.6.sql"),
-        data: None,
-    },
+    Migration::sql(include_str!("../migrations/0.1.0.sql")),
+    Migration::with_data(include_str!("../migrations/0.1.1.sql"), v0_1_1),
+    Migration::with_data(include_str!("../migrations/0.1.4.sql"), v0_1_4),
+    Migration::sql(include_str!("../migrations/0.1.6.sql")),
 ];
 
 fn v0_1_4(conn: &Connection) -> AppResult<()> {
@@ -169,6 +153,11 @@ mod tests {
     use super::*;
     use crate::db::Settings;
 
+    fn open(path: &std::path::Path) -> crate::error::AppResult<Connection> {
+        crate::init();
+        crate::db::open(path)
+    }
+
     fn upgrade(setup: impl FnOnce(&Connection)) -> Connection {
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch(ALL[0].sql).unwrap();
@@ -264,7 +253,7 @@ mod tests {
             .unwrap();
         }
 
-        let conn = crate::db::open(&path).unwrap();
+        let conn = open(&path).unwrap();
         assert_eq!(version(&conn), ALL.len());
         assert!(
             has(&conn, "customers", "leitweg_id") && has(&conn, "home_office_exclusions", "date")
@@ -289,7 +278,7 @@ mod tests {
         crate::tax::compute(&conn, 2026).unwrap();
         drop(conn);
         assert_eq!(
-            version(&crate::db::open(&path).unwrap()),
+            version(&open(&path).unwrap()),
             ALL.len(),
             "opening again changes nothing"
         );
@@ -321,7 +310,7 @@ mod tests {
             .unwrap();
         }
 
-        let conn = crate::db::open(&path).unwrap();
+        let conn = open(&path).unwrap();
         assert_eq!(version(&conn), ALL.len());
         let shares = |sql: &str| {
             conn.prepare(sql)
@@ -363,7 +352,7 @@ mod tests {
             .unwrap();
             conn.execute("INSERT INTO expenses (id, date, name, amount_cents, category_slug) VALUES ('m', '2026-03-01', 'Essen', 10000, 'meals')", []).unwrap();
         }
-        let conn = crate::db::open(&path).unwrap();
+        let conn = open(&path).unwrap();
         let share: i64 = conn
             .query_row("SELECT deductible_percent FROM expenses", [], |r| r.get(0))
             .unwrap();
@@ -381,7 +370,7 @@ mod tests {
             }
             conn.execute_batch("PRAGMA user_version = 3; UPDATE categories SET color = '#123456' WHERE slug = 'travel'; UPDATE categories SET color = '#ef4444' WHERE slug = 'office';").unwrap();
         }
-        let conn = crate::db::open(&path).unwrap();
+        let conn = open(&path).unwrap();
         let color = |slug: &str| {
             conn.query_row(
                 "SELECT color FROM categories WHERE slug = ?1",
@@ -399,7 +388,7 @@ mod tests {
     #[test]
     fn a_fresh_install_gets_the_latest_schema() {
         let dir = tempfile::tempdir().unwrap();
-        let conn = crate::db::open(&dir.path().join("midnight.db")).unwrap();
+        let conn = open(&dir.path().join("midnight.db")).unwrap();
         assert_eq!(version(&conn), ALL.len());
         assert!(
             has(&conn, "customers", "leitweg_id") && has(&conn, "home_office_exclusions", "date")

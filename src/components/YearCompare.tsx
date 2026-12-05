@@ -1,7 +1,5 @@
 import { useState } from "react";
-import { money, MONTHS_SHORT } from "../lib/format";
-import { t } from "../lib/i18n";
-import { niceStep, PAD, smoothPath, useWidth, YGrid } from "./chart";
+import { money, MONTHS_SHORT, t, niceStep, PAD, smoothPath, useWidth, YGrid } from "@mid/ui";
 
 const CURRENT = "var(--pos)";
 const PREVIOUS = "var(--muted)";

@@ -1,16 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { ask, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { Download, FileText, Pencil, Play, Plus, Square, Timer, Trash2 } from "lucide-react";
-import { api, errorMessage, type Entry, type Project } from "../lib/api";
-import { centsToInput, clock, duration, hours, isoDate, money, parseMoney, todayIso } from "../lib/format";
-import { useAsync, useRetained, useTick } from "../lib/hooks";
+import { errorMessage, centsToInput, clock, duration, isoDate, money, parseMoney, todayIso, useAsync, useRetained, useTick, useMoment, Badge, Button, Card, cx, DateInput, DateTimeInput, Dialog, Empty, Field, IconButton, Input, PageHeader, Select, Sheet, Skeleton, Textarea, Toggle, useToast, lang, locale, t, maskName } from "@mid/ui";
+import { api, type Entry, type Project } from "../lib/api";
+import { hours } from "../lib/format";
 import { notifyTimerChanged, useApp, useMenuBarTimerChanged } from "../lib/nav";
 import { TrackerCalendar, calendarRange } from "../components/TrackerCalendar";
-import { useMoment } from "../components/ActionMoment";
-import { Badge, Button, Card, cx, DateInput, DateTimeInput, Dialog, Empty, Field, IconButton, Input, PageHeader, Select, Sheet, Skeleton, Textarea, Toggle, useToast } from "../components/ui";
-import { lang, locale, t } from "../lib/i18n";
 import { PastWeeksBanner, WeeklyLimitBar } from "../components/WeeklyLimit";
-import { customer } from "../lib/privacy";
 
 interface ProjectDraft {
   id?: string;
@@ -134,7 +130,7 @@ function ProjectDetail({
     >
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-2 text-body text-muted">
-          <span className="min-w-0 truncate">{customer(project.customer_name) ?? t("No customer")}</span>
+          <span className="min-w-0 truncate">{maskName(project.customer_name) ?? t("No customer")}</span>
           {priceLabel(project) && <Badge className="tabular shrink-0">{priceLabel(project)}</Badge>}
           <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums">
             <PeriodLabel p={project} />
@@ -406,9 +402,9 @@ export default function Tracker() {
     setExportOpen(false);
     try {
       await moment.run(
-        { kind: "timesheet", title: t("Preparing time tracking export") },
+        { title: t("Preparing time tracking export") },
         () => api.exportTimesheet(from, to, exportCustomer || null, target),
-        (n) => ({ kind: "timesheet", title: t("Time tracking exported"), detail: n === 1 ? t("1 entry") : t("{n} entries", { n }) }),
+        (n) => ({ title: t("Time tracking exported"), detail: n === 1 ? t("1 entry") : t("{n} entries", { n }) }),
       );
       api.openPath(target).catch(() => {});
     } catch (e) {
@@ -521,7 +517,7 @@ export default function Tracker() {
                       <span className="truncate text-body font-medium">{p.name}</span>
                       {p.unbilled_seconds > 0 && <span className="shrink-0 whitespace-nowrap text-xs text-warn">{t("{duration} unbilled · {amount}", { duration: duration(p.unbilled_seconds), amount: money(p.unbilled_cents, p.currency) })}</span>}
                     </div>
-                    <div className="truncate text-xs text-muted">{customer(p.customer_name) ?? t("No customer")}</div>
+                    <div className="truncate text-xs text-muted">{maskName(p.customer_name) ?? t("No customer")}</div>
                     {pct !== null && (
                       <div className="mt-1.5 flex items-center gap-2">
                         <div className="track h-1.5 w-40 rounded-full bg-line">

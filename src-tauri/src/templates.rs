@@ -273,7 +273,7 @@ fn walk(root: &Path, current: &Path, out: &mut Vec<LatexFile>) -> AppResult<()> 
 }
 
 pub async fn latex_files(state: &AppState) -> AppResult<LatexFolder> {
-    let dir = ensure(&state.files_dir)?;
+    let dir = ensure(&state.files_dir())?;
     let mut files = Vec::new();
     walk(&dir, &dir, &mut files)?;
     files.sort_by_key(|f| f.path.to_lowercase());
@@ -289,7 +289,7 @@ pub async fn latex_files(state: &AppState) -> AppResult<LatexFolder> {
 }
 
 pub async fn latex_read(state: &AppState, path: String) -> AppResult<String> {
-    let full = resolve(&ensure(&state.files_dir)?, &path)?;
+    let full = resolve(&ensure(&state.files_dir())?, &path)?;
     if kind_of(&path) != "text" {
         return Err(msg(tr!(
             "{path} is not a text file",
@@ -306,7 +306,7 @@ pub async fn latex_read(state: &AppState, path: String) -> AppResult<String> {
 }
 
 pub async fn latex_write(state: &AppState, path: String, content: String) -> AppResult<()> {
-    let full = resolve(&ensure(&state.files_dir)?, &path)?;
+    let full = resolve(&ensure(&state.files_dir())?, &path)?;
     if kind_of(&path) != "text" {
         return Err(msg(tr!(
             "Only .tex, .cls and .sty files can be edited",
@@ -326,12 +326,12 @@ pub async fn latex_reset(state: &AppState, path: String) -> AppResult<String> {
             "Für {path} gibt es keine eingebaute Version"
         ))
     })?;
-    std::fs::write(resolve(&ensure(&state.files_dir)?, &path)?, content)?;
+    std::fs::write(resolve(&ensure(&state.files_dir())?, &path)?, content)?;
     Ok(content.to_string())
 }
 
 pub async fn latex_import(state: &AppState, paths: Vec<String>) -> AppResult<usize> {
-    let dir = ensure(&state.files_dir)?;
+    let dir = ensure(&state.files_dir())?;
     for src in &paths {
         let src = PathBuf::from(src);
         let name = src
@@ -376,7 +376,7 @@ pub async fn latex_delete(state: &AppState, path: String) -> AppResult<()> {
             "{path} wird benötigt; bitte stattdessen zurücksetzen"
         )));
     }
-    let dir = ensure(&state.files_dir)?;
+    let dir = ensure(&state.files_dir())?;
     let full = resolve(&dir, &path)?;
     if full == dir.join("Fonts") || full == dir.join("Images") {
         return Err(msg(tr!(
@@ -394,12 +394,15 @@ pub async fn latex_delete(state: &AppState, path: String) -> AppResult<()> {
 
 pub async fn latex_preview(state: &AppState, template: String) -> AppResult<String> {
     let settings = sample_settings(&load_settings(&*state.conn()?)?);
-    let tc = latex::toolchain(&state.files_dir).map_err(msg)?;
+    let tc = latex::toolchain(&state.files_dir()).map_err(msg)?;
     let stem = Path::new(&template)
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_default();
-    let out = state.files_dir.join("previews").join(format!("{stem}.pdf"));
+    let out = state
+        .files_dir()
+        .join("previews")
+        .join(format!("{stem}.pdf"));
     match template.as_str() {
         INVOICE => latex::render_invoice(
             &tc,

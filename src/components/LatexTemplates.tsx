@@ -1,11 +1,8 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ask, open as openDialog } from "@tauri-apps/plugin-dialog";
 import { ChevronRight, Eye, FolderOpen, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { api, errorMessage, type LatexFile } from "../lib/api";
-import { fileSize } from "../lib/format";
-import { useAsync } from "../lib/hooks";
-import { t } from "../lib/i18n";
-import { Badge, Button, Card, cx, ErrorNote, IconButton, Skeleton, useToast } from "./ui";
+import { errorMessage, fileSize, useAsync, t, Badge, Button, Card, cx, ErrorNote, IconButton, Skeleton, useToast } from "@mid/ui";
+import { api, type LatexFile } from "../lib/api";
 
 const BUILT_IN_ORDER = ["invoice.tex", "timesheet.tex", "Report.cls"];
 

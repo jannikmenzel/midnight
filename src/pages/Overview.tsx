@@ -1,14 +1,9 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { date, duration, money, PERIODS, pctChange, periodRange, todayIso, type PeriodKey, useAsync, CashflowChart, Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, Empty, Kpi, PageHeader, Select, Skeleton, cx, locale, t, maskName, maskText, usePrivacy } from "@mid/ui";
 import { api, type ForecastOutlook, type Summary, type TaxReport } from "../lib/api";
-import { date, duration, money, PERIODS, pctChange, periodRange, todayIso, type PeriodKey } from "../lib/format";
-import { useAsync } from "../lib/hooks";
 import { useApp } from "../lib/nav";
-import { CashflowChart } from "../components/Cashflow";
 import { SmallBusinessCard } from "../components/SmallBusiness";
-import { Amount, AnimatedMoney, Badge, Button, Card, CategoryDot, Empty, Kpi, PageHeader, Select, Skeleton, cx } from "../components/ui";
-import { locale, t } from "../lib/i18n";
-import { customer, maskText, usePrivacy } from "../lib/privacy";
 
 function Trend({ current, previous, invert = false }: { current: number; previous: number; invert?: boolean }) {
   const p = pctChange(current, previous);
@@ -293,7 +288,7 @@ export default function Overview() {
                   >
                     <CategoryDot color={e.kind === "income" ? "var(--pos)" : e.category_color} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-body">{e.kind === "income" ? customer(e.name) : e.name}</span>
+                      <span className="block truncate text-body">{e.kind === "income" ? maskName(e.name) : e.name}</span>
                       <span className="block truncate text-xs text-muted">
                         {date(e.date)} · {e.kind === "income" ? maskText(e.description ?? "") : (e.category_name ?? t("Uncategorised"))}
                       </span>

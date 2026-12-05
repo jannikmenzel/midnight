@@ -1,10 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Button, usePresence } from "./ui";
+import { Button, usePresence, t, keys } from "@mid/ui";
 import { useApp, type Route } from "../lib/nav";
-import { t } from "../lib/i18n";
 import { markTourDone } from "../lib/tour";
-import { keys } from "../lib/platform";
 
 const CARD_WIDTH = 368;
 const GAP = 14;

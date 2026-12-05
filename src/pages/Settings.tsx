@@ -1,18 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { useMoment } from "../components/ActionMoment";
-import { Check, Copy, FolderOpen, RotateCcw, Trash2 } from "lucide-react";
-import { api, errorMessage, type Limits, type McpAccess, type Settings, type TaxOverrides, type TaxParamKey } from "../lib/api";
-import { centsToInput, money, parseMoney } from "../lib/format";
-import { useAsync } from "../lib/hooks";
-import { notifyUpdateChecked, useApp, type Theme } from "../lib/nav";
-import { Badge, Button, Card, CardBody, CurrencySelect, Dialog, ErrorNote, Field, Input, PageHeader, PercentInput, Section, Select, Tabs, Textarea, Toggle, useToast } from "../components/ui";
-import { isLang, lang, LANGUAGES, setLang, t } from "../lib/i18n";
-import { IS_MAC } from "../lib/platform";
+import { FolderOpen, RotateCcw, Trash2 } from "lucide-react";
+import { errorMessage, centsToInput, money, parseMoney, useAsync, type Theme, Button, Card, CardBody, CurrencySelect, Dialog, Field, Input, PageHeader, PercentInput, Section, Select, Tabs, Textarea, Toggle, useToast, isLang, lang, LANGUAGES, setLang, t, IS_MAC, SyncCard, AppLockCard, McpCard, UpdatesCard } from "@mid/ui";
+import { api, type Limits, type Settings, type TaxOverrides, type TaxParamKey } from "../lib/api";
+import { useApp } from "../lib/nav";
 import LatexTemplates from "../components/LatexTemplates";
-import { SyncCard } from "../components/SyncCard";
 import { CountrySelect, PlaceInput } from "../components/fields";
-import { PIN_CHANGED, PIN_LENGTH, PinInput, PinScreen, usePinCooldown } from "../components/LockScreen";
 
 type Tab = "general" | "company" | "invoices" | "latex" | "limits" | "data";
 
@@ -141,44 +133,8 @@ function GeneralTab() {
       <AppLockCard />
       <AutostartCard menuBar={IS_MAC && form.menu_bar_icon} />
       <UpdatesCard checkUpdates={form.check_updates} onCheckUpdates={(v) => update({ check_updates: v })} />
-      <McpCard />
+      <McpCard options={[{ key: "private", label: t("Protect customer data"), hint: t("Customer names, addresses and contact details stay hidden.") }]} />
     </div>
-  );
-}
-
-function UpdatesCard({ checkUpdates, onCheckUpdates }: { checkUpdates: boolean; onCheckUpdates: (v: boolean) => void }) {
-  const toast = useToast();
-  const status = useAsync(() => api.updateStatus(), []);
-  const [checking, setChecking] = useState(false);
-  const s = status.data;
-  const check = async () => {
-    setChecking(true);
-    try {
-      const release = await api.checkUpdate();
-      notifyUpdateChecked(release);
-      if (!release) toast.success(t("Midnight is up to date"));
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setChecking(false);
-    }
-  };
-  return (
-    <Card title={t("Updates")} actions={s && <Badge>{t("Version {current}", { current: s.current })}</Badge>}>
-      <CardBody>
-        <Toggle
-          checked={checkUpdates}
-          onChange={onCheckUpdates}
-          label={t("Check for updates automatically")}
-          hint={t("Checks GitHub for new releases at startup and every six hours")}
-        />
-        <div>
-          <Button loading={checking} onClick={check}>
-            {t("Check now")}
-          </Button>
-        </div>
-      </CardBody>
-    </Card>
   );
 }
 
@@ -201,254 +157,6 @@ function AutostartCard({ menuBar }: { menuBar: boolean }) {
           label={t("Open Midnight at login")}
           hint={menuBar ? t("Starts quietly in the menu bar without opening the window") : t("Opens the window when you log in")}
         />
-      </CardBody>
-    </Card>
-  );
-}
-
-function CopyBlock({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
-  return (
-    <div className="flex items-start gap-2">
-      <pre className="min-w-0 flex-1 overflow-x-auto rounded-md bg-subtle px-2.5 py-2 text-xs" data-selectable>
-        {text}
-      </pre>
-      <Button icon={copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />} onClick={copy}>
-        {copied ? t("Copied") : t("Copy")}
-      </Button>
-    </div>
-  );
-}
-
-type PinMode = "set" | "change" | "off";
-
-function PinFlow({ mode, onClose, onDone }: { mode: PinMode; onClose: () => void; onDone: (enabled: boolean) => void }) {
-  const toast = useToast();
-  const moment = useMoment();
-  const steps = mode === "off" ? (["current"] as const) : mode === "change" ? (["current", "new", "repeat"] as const) : (["new", "repeat"] as const);
-  const [step, setStep] = useState(0);
-  const [values, setValues] = useState({ current: "", new: "", repeat: "" });
-  const [wrong, setWrong] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [cooling, checkCooldown] = usePinCooldown();
-  const key = steps[step];
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  const save = async (current: string | null, pin: string | null) => {
-    try {
-      const on = await api.setPin(current, pin);
-      window.dispatchEvent(new CustomEvent(PIN_CHANGED, { detail: on }));
-      if (!on) {
-        toast.success(t("App lock turned off"));
-        return onDone(on);
-      }
-      moment.show({ kind: "locked", title: mode === "set" ? t("Midnight is now protected") : t("Your new PIN is active") });
-      setTimeout(() => onDone(on), 300);
-    } catch (e) {
-      toast.error(errorMessage(e));
-      setValues({ current: "", new: "", repeat: "" });
-      setStep(0);
-      setBusy(false);
-    }
-  };
-
-  const fail = (field: keyof typeof values) => {
-    setValues((v) => ({ ...v, [field]: "" }));
-    setWrong(true);
-    setBusy(false);
-  };
-
-  const submit = async (next: typeof values) => {
-    setBusy(true);
-    if (key === "current") {
-      const ok = await api.unlock(next.current).catch(() => false);
-      if (!ok) {
-        fail("current");
-        return checkCooldown();
-      }
-      if (mode === "off") return save(next.current, null);
-    }
-    if (key === "repeat") {
-      if (next.repeat !== next.new) return fail("repeat");
-      return save(mode === "change" ? next.current : null, next.new);
-    }
-    setStep(step + 1);
-    setBusy(false);
-  };
-
-  const label = key === "current" ? t("Current PIN") : key === "new" ? t("New PIN") : t("Repeat PIN");
-  const title = mode === "off" ? t("Turn off app lock") : mode === "change" ? t("Change PIN") : t("Set PIN");
-
-  return createPortal(
-    <PinScreen title={title} className="anim-pop fixed inset-0 z-50 bg-bg">
-      <PinInput
-        key={key}
-        label={label}
-        value={values[key]}
-        autoFocus
-        invalid={wrong || (key === "current" && cooling)}
-        disabled={key === "current" && cooling}
-        onChange={(value) => {
-          if (busy) return;
-          const next = { ...values, [key]: value };
-          setValues(next);
-          setWrong(false);
-          if (value.length === PIN_LENGTH) submit(next);
-        }}
-      />
-      <Button className="w-full" onClick={onClose}>
-        {t("Cancel")}
-      </Button>
-    </PinScreen>,
-    document.body,
-  );
-}
-
-function AppLockCard() {
-  const toast = useToast();
-  const status = useAsync(() => api.pinEnabled(), []);
-  const [mode, setMode] = useState<PinMode | null>(null);
-  const enabled = status.data ?? false;
-  const touch = useAsync(() => api.touchIdStatus(), [enabled]);
-  const switchTouch = async (on: boolean) => {
-    try {
-      const now = await api.setTouchId(on);
-      touch.setData({ available: true, enabled: now });
-    } catch (e) {
-      toast.error(errorMessage(e));
-    }
-  };
-  return (
-    <Card title={t("App lock")} actions={enabled && <Badge tone="pos">{t("On")}</Badge>}>
-      <CardBody>
-        <div className="flex items-start justify-between gap-4">
-          <span className="flex flex-col">
-            <span className="text-body">{t("Lock with PIN")}</span>
-            <span className="text-xs text-muted">{t("A forgotten PIN cannot be reset. Keep it somewhere safe.")}</span>
-          </span>
-          <div className="flex shrink-0 gap-2">
-            {enabled ? (
-              <>
-                <Button onClick={() => setMode("change")}>{t("Change PIN")}</Button>
-                <Button onClick={() => setMode("off")}>{t("Turn off")}</Button>
-              </>
-            ) : (
-              <Button variant="primary" onClick={() => setMode("set")} disabled={status.loading}>
-                {t("Set PIN")}
-              </Button>
-            )}
-          </div>
-        </div>
-        {enabled && touch.data?.available && (
-          <Toggle checked={touch.data.enabled} onChange={switchTouch} label={t("Unlock with Touch ID")} />
-        )}
-      </CardBody>
-      {mode && (
-        <PinFlow
-          mode={mode}
-          onClose={() => setMode(null)}
-          onDone={(on) => {
-            setMode(null);
-            status.setData(on);
-          }}
-        />
-      )}
-    </Card>
-  );
-}
-
-function McpAccessSection() {
-  const toast = useToast();
-  const loaded = useAsync(() => api.getMcpAccess(), []);
-  const [access, setAccess] = useState<McpAccess | null>(null);
-  const value = access ?? loaded.data;
-  if (!value) return null;
-  const update = async (patch: Partial<McpAccess>) => {
-    const next = { ...value, ...patch };
-    setAccess(next);
-    try {
-      setAccess(await api.saveMcpAccess(next));
-    } catch (e) {
-      setAccess(value);
-      toast.error(errorMessage(e));
-    }
-  };
-  return (
-    <Section title={t("Access")}>
-      <Toggle
-        checked={value.read_only}
-        onChange={(v) => update({ read_only: v })}
-        label={t("Read only")}
-        hint={t("AI assistants can read your data but cannot create, change or delete anything.")}
-      />
-      <Toggle
-        checked={value.private}
-        onChange={(v) => update({ private: v })}
-        label={t("Protect customer data")}
-        hint={t("Customer names, addresses and contact details stay hidden.")}
-      />
-    </Section>
-  );
-}
-
-function McpCard() {
-  const toast = useToast();
-  const setup = useAsync(() => api.mcpSetup(), []);
-  const [installing, setInstalling] = useState(false);
-  const s = setup.data;
-  const install = async () => {
-    setInstalling(true);
-    try {
-      await api.mcpInstallClaudeDesktop();
-      setup.reload();
-      toast.success(t("Added to Claude Desktop. Restart Claude Desktop to use it."));
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setInstalling(false);
-    }
-  };
-  return (
-    <Card title={t("MCP server")} actions={s && (s.server_exists ? <Badge tone="pos">{t("Available")}</Badge> : <Badge tone="warn">{t("Not found")}</Badge>)}>
-      <CardBody>
-        {setup.error && <ErrorNote message={setup.error} />}
-        {s && !s.server_exists && (
-          <p className="text-xs text-warn">{t("midnight-mcp was not found next to the app. In development, build it with: cargo build --bin midnight-mcp")}</p>
-        )}
-        <McpAccessSection />
-        {s && (
-          <>
-            <Section title="Claude Desktop">
-              <div className="flex flex-wrap items-center gap-3">
-                <Button variant={s.desktop_configured ? undefined : "primary"} loading={installing} disabled={!s.server_exists} onClick={install}>
-                  {s.desktop_configured ? t("Add again") : t("Add to Claude Desktop")}
-                </Button>
-                {s.desktop_configured ? <Badge tone="pos">{t("Configured")}</Badge> : <Badge>{t("Not configured")}</Badge>}
-              </div>
-              <p className="text-xs text-muted">{t("Or add this to the configuration file yourself:")}</p>
-              {s.desktop_config_path && (
-                <code className="block text-xs text-muted" data-selectable>
-                  {s.desktop_config_path}
-                </code>
-              )}
-              <CopyBlock text={s.desktop_snippet} />
-            </Section>
-            <Section title="Claude Code">
-              <p className="text-xs text-muted">{t("Run in the terminal:")}</p>
-              <CopyBlock text={s.claude_code_command} />
-            </Section>
-          </>
-        )}
       </CardBody>
     </Card>
   );
@@ -591,7 +299,7 @@ function DataTab() {
           </Button>
         </CardBody>
       </Card>
-      <SyncCard />
+      <SyncCard onDownloaded={() => window.location.reload()} />
       <Card title={t("Background jobs")}>
         <CardBody>
           <p className="text-xs text-muted">{t("Run every 15 minutes: mark overdue invoices and book recurring expenses.")}</p>

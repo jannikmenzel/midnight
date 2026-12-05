@@ -76,7 +76,10 @@ jobs:
           key: ${{ matrix.target }}
 
       - name: Install frontend dependencies
-        run: npm ci
+        run: |
+          git clone --depth 1 https://github.com/jannikmenzel/mid ../mid
+          npm ci --prefix ../mid
+          npm ci
 
       - uses: taiki-e/install-action@v2
         with:

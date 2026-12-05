@@ -1,14 +1,13 @@
+import "./lib/i18n";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { MomentProvider, ToastProvider, dismissSplash, trackKeyboard } from "@mid/ui";
 import App from "./App";
-import { MomentProvider } from "./components/ActionMoment";
 import MenuBarPanel from "./components/MenuBarPanel";
-import { ToastProvider } from "./components/ui";
-import { dismissSplash } from "./lib/splash";
-import "@fontsource/hedvig-letters-serif/400.css";
-import "@fontsource-variable/jetbrains-mono/wght.css";
 import "./styles.css";
+
+trackKeyboard();
 
 const isPanel = getCurrentWindow().label === "menubar";
 if (isPanel) {

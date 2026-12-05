@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ChevronDown, Plus, X } from "lucide-react";
-import { api, errorMessage, type TaxInput, type TaxJob, type TaxReport, type TaxVolunteer } from "../lib/api";
-import { centsToInput, money, parseMoney } from "../lib/format";
+import { errorMessage, centsToInput, money, parseMoney, Button, Card, Field, IconButton, Input, Kpi, Select, Skeleton, cx, useToast, t, maskText } from "@mid/ui";
+import { api, type TaxInput, type TaxJob, type TaxReport, type TaxVolunteer } from "../lib/api";
 import { useApp } from "../lib/nav";
-import { Button, Card, Field, IconButton, Input, Kpi, Select, Skeleton, cx, useToast } from "./ui";
-import { t } from "../lib/i18n";
-import { maskText } from "../lib/privacy";
 
 const emptyJob = (): TaxJob => ({ employer: "", gross_cents: 0, wage_tax_cents: 0, soli_cents: 0, church_tax_cents: 0, pension_cents: 0, commute_days: 0, commute_km: 0, equipment_cents: 0 });
 const emptyVolunteer = (): TaxVolunteer => ({ organisation: "", kind: "trainer", income_cents: 0, costs_cents: 0 });

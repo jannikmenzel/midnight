@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { FileText, Plus, Star, Trash2, Users, X } from "lucide-react";
-import { api, errorMessage, type Customer, type CustomerContact } from "../lib/api";
-import { duration, money } from "../lib/format";
-import { useAsync, useDebounced } from "../lib/hooks";
+import { errorMessage, duration, money, useAsync, useDebounced, Badge, Button, Card, Checkbox, CurrencySelect, Empty, Field, IconButton, Input, PageHeader, Section, Sheet, Skeleton, Textarea, Toggle, useToast, t, maskName } from "@mid/ui";
+import { api, type Customer, type CustomerContact } from "../lib/api";
 import { useApp } from "../lib/nav";
-import { Badge, Button, Card, Checkbox, CurrencySelect, Empty, Field, IconButton, Input, PageHeader, Section, Sheet, Skeleton, Textarea, Toggle, useToast } from "../components/ui";
 import { CountrySelect, PlaceInput } from "../components/fields";
-import { t } from "../lib/i18n";
-import { customer } from "../lib/privacy";
 
 const EMPTY: Customer = { name: "", is_archived: false, contacts: [] };
 
@@ -263,13 +259,13 @@ export default function Customers() {
                 <tr key={c.id!} onClick={() => setOpen(c)} className="cursor-pointer border-b border-line last:border-0 hover:bg-subtle">
                   <td className="tabular py-2.5 pl-4 text-muted">{c.customer_number}</td>
                   <td className="py-2.5">
-                    {customer(c.name)} {c.is_archived && <Badge>{t("archived")}</Badge>}
-                    {c.city && <div className="text-xs text-muted">{customer(c.city)}</div>}
+                    {maskName(c.name)} {c.is_archived && <Badge>{t("archived")}</Badge>}
+                    {c.city && <div className="text-xs text-muted">{maskName(c.city)}</div>}
                   </td>
                   <td className="py-2.5 text-muted">
-                    {customer(c.contact)}
+                    {maskName(c.contact)}
                     {(c.contacts?.length ?? 0) > 1 && <span className="ml-1.5 text-xs">+{c.contacts!.length - 1}</span>}
-                    {c.email && <div className="text-xs">{customer(c.email)}</div>}
+                    {c.email && <div className="text-xs">{maskName(c.email)}</div>}
                   </td>
                   <td className="py-2.5 text-right text-muted">{c.invoice_count}</td>
                   <td className="tabular py-2.5 text-right">{c.open_cents ? money(c.open_cents, settings.base_currency) : "–"}</td>

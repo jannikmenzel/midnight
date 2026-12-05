@@ -1,35 +1,64 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard};
 
 use rusqlite::config::DbConfig;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
-use crate::error::{msg, AppResult};
-use crate::i18n::tr;
-use crate::migrations::ALL as MIGRATIONS;
+use crate::error::AppResult;
 
-pub type Db = Arc<Mutex<Connection>>;
+pub use mid_core::db::*;
 
-pub struct AppState {
-    pub db: Db,
-    pub files_dir: PathBuf,
+#[cfg(test)]
+pub fn open_in_memory() -> AppResult<Connection> {
+    crate::init();
+    mid_core::db::open_in_memory()
 }
 
-impl AppState {
-    pub fn new(conn: Connection, files_dir: PathBuf) -> AppResult<Self> {
-        ensure_file_dirs(&files_dir)?;
-        rebase_file_paths(&conn, &files_dir, false)?;
-        Ok(Self {
-            db: Arc::new(Mutex::new(conn)),
-            files_dir,
-        })
-    }
+#[cfg(test)]
+pub fn state(dir: &Path) -> AppState {
+    crate::init();
+    AppState::open(dir).unwrap()
+}
 
-    pub fn conn(&self) -> AppResult<MutexGuard<'_, Connection>> {
-        lock(&self.db)
+pub fn after_open(conn: &Connection) -> AppResult<()> {
+    let settings = load_settings(conn)?;
+    mirror_core_settings(conn, &settings)?;
+    crate::i18n::set_language(&settings.language);
+    localize_default_categories(conn)?;
+    if let Some(files_dir) = files_dir_of(conn) {
+        ensure_file_dirs(&files_dir)?;
+        rebase_file_paths(conn, &files_dir, false)?;
+        crate::templates::init(&files_dir, legacy_latex_dir(conn)?)?;
     }
+    Ok(())
+}
+
+pub fn after_restore(conn: &Connection, files_dir: &Path) -> AppResult<()> {
+    ensure_file_dirs(files_dir)?;
+    rebase_file_paths(conn, files_dir, true)
+}
+
+fn files_dir_of(conn: &Connection) -> Option<PathBuf> {
+    let path = conn.path().filter(|p| !p.is_empty())?;
+    Some(Path::new(path).parent()?.join("files"))
+}
+
+fn mirror_core_settings(conn: &Connection, settings: &Settings) -> AppResult<()> {
+    let language = if settings.language == "de" {
+        "de"
+    } else {
+        "en"
+    };
+    if mid_core::settings::get(conn, "language")?.as_deref() != Some(language) {
+        mid_core::settings::set(conn, "language", language)?;
+    }
+    if mid_core::settings::flag(conn, "check_updates", !settings.check_updates)?
+        != settings.check_updates
+    {
+        mid_core::settings::set_flag(conn, "check_updates", settings.check_updates)?;
+    }
+    Ok(())
 }
 
 pub fn rebase_file_paths(conn: &Connection, files_dir: &Path, always: bool) -> AppResult<()> {
@@ -78,101 +107,10 @@ pub fn reset(conn: &Connection) -> AppResult<()> {
     let vacuumed = conn.execute_batch("VACUUM");
     conn.set_db_config(DbConfig::SQLITE_DBCONFIG_RESET_DATABASE, false)?;
     vacuumed?;
-    configure(conn)?;
-    migrate(conn)
-}
-
-pub fn lock(db: &Db) -> AppResult<MutexGuard<'_, Connection>> {
-    db.lock().map_err(|_| {
-        msg(tr!(
-            "Database is locked, please restart the app",
-            "Datenbank ist blockiert, bitte die App neu starten"
-        ))
-    })
-}
-
-pub fn open(path: &Path) -> AppResult<Connection> {
-    let conn = Connection::open(path)?;
-    configure(&conn)?;
-    migrate(&conn)?;
-    Ok(conn)
-}
-
-#[cfg(test)]
-pub fn open_in_memory() -> AppResult<Connection> {
-    let conn = Connection::open_in_memory()?;
-    configure(&conn)?;
-    migrate(&conn)?;
-    Ok(conn)
-}
-
-pub fn restore(source: &Connection, target: &mut Connection) -> AppResult<()> {
-    check_restorable(source)?;
-    rusqlite::backup::Backup::new(source, target)?.run_to_completion(
-        256,
-        std::time::Duration::ZERO,
-        None,
-    )?;
-    configure(target)?;
-    migrate(target)
-}
-
-pub fn check_restorable(source: &Connection) -> AppResult<()> {
-    let version: i64 = source.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version as usize > MIGRATIONS.len() {
-        return Err(msg(tr!(
-            "This data comes from a newer version of Midnight. Please update Midnight on this device first.",
-            "Diese Daten stammen von einer neueren Midnight-Version. Bitte zuerst Midnight auf diesem Gerät aktualisieren."
-        )));
-    }
-    let check: String = source.query_row("PRAGMA quick_check", [], |r| r.get(0))?;
-    if check != "ok" {
-        return Err(msg(tr!(
-            "The synced data is damaged",
-            "Die synchronisierten Daten sind beschädigt"
-        )));
-    }
-    Ok(())
-}
-
-fn configure(conn: &Connection) -> AppResult<()> {
     conn.execute_batch(
         "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;",
     )?;
-    Ok(())
-}
-
-fn migrate(conn: &Connection) -> AppResult<()> {
-    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version as usize >= MIGRATIONS.len() {
-        return Ok(());
-    }
-    conn.execute_batch("PRAGMA foreign_keys = OFF;")?;
-    let result = (|| -> AppResult<()> {
-        for (i, migration) in MIGRATIONS.iter().enumerate().skip(version as usize) {
-            let tx = conn.unchecked_transaction()?;
-            tx.execute_batch(migration.sql)?;
-            if let Some(data) = migration.data {
-                data(&tx)?;
-            }
-            tx.execute_batch(&format!("PRAGMA user_version = {}", i + 1))?;
-            let broken: i64 =
-                tx.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |r| {
-                    r.get(0)
-                })?;
-            if broken > 0 {
-                return Err(msg(tr!(
-                    "Migration {} created {broken} invalid references",
-                    "Migration {} hat {broken} ungültige Verknüpfungen erzeugt",
-                    i + 1
-                )));
-            }
-            tx.commit()?;
-        }
-        Ok(())
-    })();
-    conn.execute_batch("PRAGMA foreign_keys = ON;")?;
-    result
+    migrate(conn, crate::migrations::ALL)
 }
 
 const DEFAULT_CATEGORIES: &[(&str, &str, &str, &str, &str)] = &[
@@ -421,7 +359,7 @@ pub fn store_settings(conn: &Connection, settings: &Settings) -> AppResult<()> {
          ON CONFLICT(key) DO UPDATE SET value = excluded.value",
         params![serde_json::to_string(settings)?],
     )?;
-    Ok(())
+    mirror_core_settings(conn, settings)
 }
 
 #[cfg(test)]
@@ -483,6 +421,6 @@ mod tests {
         let version: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, MIGRATIONS.len() as i64);
+        assert_eq!(version, crate::migrations::ALL.len() as i64);
     }
 }

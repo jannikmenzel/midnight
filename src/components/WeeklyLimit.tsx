@@ -1,8 +1,7 @@
 import { AlertTriangle } from "lucide-react";
-import type { Entry, ExceededWeek, WeeklyHours } from "../lib/api";
-import { date, duration, hours } from "../lib/format";
-import { lang, t } from "../lib/i18n";
-import { cx } from "./ui";
+import { date, duration, lang, t, cx } from "@mid/ui";
+import { type Entry, type ExceededWeek, type WeeklyHours } from "../lib/api";
+import { hours } from "../lib/format";
 
 function weekSeconds(week: WeeklyHours, running: Entry | null, now: number): number {
   const live = running && running.date >= week.week_start ? Math.max(0, (now - new Date(running.start).getTime()) / 1000) : 0;

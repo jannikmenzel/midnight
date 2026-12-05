@@ -44,7 +44,10 @@ jobs:
           cache: npm
 
       - name: Install frontend dependencies
-        run: npm ci
+        run: |
+          git clone --depth 1 https://github.com/jannikmenzel/mid ../mid
+          npm ci --prefix ../mid
+          npm ci
 
       - name: Typecheck and build frontend
         run: npm run build

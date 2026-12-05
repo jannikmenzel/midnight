@@ -1,7 +1,5 @@
-import type { SmallBusiness } from "../lib/api";
-import { money } from "../lib/format";
-import { cx } from "./ui";
-import { t } from "../lib/i18n";
+import { money, cx, t } from "@mid/ui";
+import { type SmallBusiness } from "../lib/api";
 
 export function SmallBusinessCard({ data, currency, className, projectedCents, bare }: { data: SmallBusiness; currency: string; className?: string; projectedCents?: number | null; bare?: boolean }) {
   const pct = data.limit_cents > 0 ? (data.revenue_cents / data.limit_cents) * 100 : 0;

@@ -1,10 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, errorMessage, type Invoice } from "../lib/api";
-import { money, todayIso } from "../lib/format";
-import { useMoment } from "./ActionMoment";
-import { Button, DateInput, Dialog, Field, useToast } from "./ui";
-import { t } from "../lib/i18n";
-import { customer } from "../lib/privacy";
+import { errorMessage, money, todayIso, useMoment, Button, DateInput, Dialog, Field, useToast, t, maskName } from "@mid/ui";
+import { api, type Invoice } from "../lib/api";
 
 export function PaidDialog({ invoice, open, onClose, onPaid }: { invoice: Invoice; open: boolean; onClose: () => void; onPaid: (inv: Invoice) => void }) {
   const toast = useToast();
@@ -25,10 +21,10 @@ export function PaidDialog({ invoice, open, onClose, onPaid }: { invoice: Invoic
         toast.success(t("Invoice {number} marked as paid", { number: invoice.invoice_number }));
       } else {
         moment.show({
-          kind: "paid",
+          tone: "pos",
           title: t("Payment received"),
           amount: { cents: invoice.amount_cents, currency: invoice.currency },
-          detail: invoice.customer_name ? `${invoice.invoice_number} · ${customer(invoice.customer_name)}` : invoice.invoice_number,
+          detail: invoice.customer_name ? `${invoice.invoice_number} · ${maskName(invoice.customer_name)}` : invoice.invoice_number,
         });
       }
       onClose();
@@ -55,7 +51,7 @@ export function PaidDialog({ invoice, open, onClose, onPaid }: { invoice: Invoic
     >
       <p className="text-body">
         {invoice.customer_name
-          ? t("{number} for {amount} from {customer}.", { number: invoice.invoice_number, amount: money(invoice.amount_cents, invoice.currency), customer: customer(invoice.customer_name) })
+          ? t("{number} for {amount} from {customer}.", { number: invoice.invoice_number, amount: money(invoice.amount_cents, invoice.currency), customer: maskName(invoice.customer_name) })
           : t("{number} for {amount}.", { number: invoice.invoice_number, amount: money(invoice.amount_cents, invoice.currency) })}
       </p>
       <Field label={t("Payment received on")} hint={t("The income counts in the period in which the money was received.")}>

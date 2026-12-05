@@ -1,9 +1,7 @@
 import { Fragment, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
-import type { Entry } from "../lib/api";
-import { date, duration, isoDate, todayIso } from "../lib/format";
-import { Badge, Button, Card, Checkbox, Empty, IconButton, Segmented, cx } from "./ui";
-import { locale, t } from "../lib/i18n";
+import { date, duration, isoDate, todayIso, Badge, Button, Card, Checkbox, Empty, IconButton, Segmented, cx, locale, t } from "@mid/ui";
+import { type Entry } from "../lib/api";
 
 type View = "calendar" | "list";
 

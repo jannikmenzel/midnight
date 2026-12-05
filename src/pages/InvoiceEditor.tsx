@@ -1,16 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { ask, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { Ban, CheckCircle2, Copy, Download, ExternalLink, FileCode, Plus, Send, Timer, Trash2, X } from "lucide-react";
-import { api, errorMessage, type Customer, type Invoice, type InvoiceStatus, type Product, type Project, type TrackerInvoiceDraft } from "../lib/api";
-import { addDays, centsToInput, date, hours, money, parseMoney, parseQuantity, quantityInput, todayIso } from "../lib/format";
-import { useAsync } from "../lib/hooks";
+import { errorMessage, addDays, centsToInput, date, money, parseMoney, todayIso, useAsync, useMoment, ActionMenu, Button, CurrencySelect, DateInput, Field, IconButton, Input, Section, Select, Sheet, Textarea, useToast, t, maskName, MomentStroke } from "@mid/ui";
+import { StatusBadge } from "../components/StatusBadge";
+import { api, type Customer, type Invoice, type InvoiceStatus, type Product, type Project, type TrackerInvoiceDraft } from "../lib/api";
+import { hours, parseQuantity, quantityInput } from "../lib/format";
 import { useApp } from "../lib/nav";
-import { useMoment } from "../components/ActionMoment";
-import { ActionMenu, Button, CurrencySelect, DateInput, Field, IconButton, Input, Section, Select, Sheet, StatusBadge, Textarea, useToast } from "../components/ui";
 import { PaidDialog } from "../components/PaidDialog";
 import { UnitSelect } from "../components/fields";
-import { t } from "../lib/i18n";
-import { customer } from "../lib/privacy";
 
 interface LineDraft {
   name: string;
@@ -223,10 +220,10 @@ export function InvoiceEditor({
       applyInvoice(await api.setInvoiceStatus(saved.id, "unpaid"));
       onChanged();
       moment.show({
-        kind: "sent",
+        icon: () => <SentIcon />,
         title: t("Invoice {number} issued", { number: saved.invoice_number }),
         amount: { cents: saved.amount_cents, currency: saved.currency },
-        detail: customer(saved.customer_name) ?? undefined,
+        detail: maskName(saved.customer_name) ?? undefined,
       });
     });
 
@@ -513,5 +510,18 @@ export function InvoiceEditor({
         />
       )}
     </>
+  );
+}
+
+function SentIcon() {
+  return (
+    <svg viewBox="0 0 64 64" className="size-[88px]" fill="none" stroke="currentColor" strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <MomentStroke d="M16 6h24l12 12v38a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" at={100} ms={800} />
+      <MomentStroke d="M40 6v12h12" at={700} ms={300} />
+      <MomentStroke d="M22 24h12" at={850} ms={250} />
+      <MomentStroke d="M22 31h20" at={950} ms={250} />
+      <MomentStroke d="M22 44h20" at={1150} ms={350} />
+      <MomentStroke d="M36 38l6 6-6 6" at={1400} ms={250} />
+    </svg>
   );
 }

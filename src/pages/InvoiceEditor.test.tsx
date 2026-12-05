@@ -1,10 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { centsToInput, money } from "../lib/format";
+import { centsToInput, money, MomentProvider, ToastProvider } from "@mid/ui";
 import { AppContext } from "../lib/nav";
-import type { Invoice, InvoiceInput, Settings } from "../lib/api";
-import { MomentProvider } from "../components/ActionMoment";
-import { ToastProvider } from "../components/ui";
+import { type Invoice, type InvoiceInput, type Settings } from "../lib/api";
 import { InvoiceEditor } from "./InvoiceEditor";
 
 const mocks = vi.hoisted(() => ({

@@ -1,17 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
+import { api as core, type CoreSettings, type McpAccess as CoreMcpAccess } from "@mid/ui";
 
-export interface McpAccess {
-  read_only: boolean;
+export interface McpAccess extends CoreMcpAccess {
   private: boolean;
 }
 
-export interface TouchId {
-  available: boolean;
-  enabled: boolean;
-}
-
-export interface Settings {
-  onboarded: boolean;
+export interface Settings extends CoreSettings {
   company_name: string;
   company_owner: string;
   company_email: string;
@@ -28,7 +22,6 @@ export interface Settings {
   company_bank_name: string;
   company_website: string;
   base_currency: string;
-  language: string;
   locale: string;
   date_format: string;
   week_starts_on_monday: boolean;
@@ -43,51 +36,9 @@ export interface Settings {
   menu_bar_icon: boolean;
   menu_bar_show_time: boolean;
   menu_bar_keep_running: boolean;
-  check_updates: boolean;
   weekly_hours_limit: number;
   limits: Limits;
   tax_overrides: Record<string, TaxOverrides>;
-}
-
-export type SyncMode = "auto" | "keep_local" | "keep_remote";
-export type SyncOutcome = "up_to_date" | "uploaded" | "downloaded" | "conflict";
-
-export interface SyncInfo {
-  url: string;
-  user: string;
-  has_password: boolean;
-  configured: boolean;
-  synced_at: string | null;
-}
-
-export interface SyncInput {
-  url: string;
-  user: string;
-  password: string | null;
-}
-
-export interface SyncReport {
-  outcome: SyncOutcome;
-  info: SyncInfo;
-}
-
-export interface Release {
-  version: string;
-  notes: { title: string; items: string[] }[];
-}
-
-export interface UpdateStatus {
-  current: string;
-  available: Release | null;
-}
-
-export interface McpSetup {
-  server_path: string;
-  server_exists: boolean;
-  claude_code_command: string;
-  desktop_config_path: string | null;
-  desktop_configured: boolean;
-  desktop_snippet: string;
 }
 
 export interface WeeklyHours {
@@ -726,34 +677,19 @@ export interface TaxReport {
 }
 
 export const api = {
+  ...core,
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<Settings>("save_settings", { settings }),
   dataLocation: () => invoke<string>("data_location"),
   resetAllData: () => invoke<void>("reset_all_data"),
   getMcpAccess: () => invoke<McpAccess>("get_mcp_access"),
   saveMcpAccess: (access: McpAccess) => invoke<McpAccess>("save_mcp_access", { access }),
-  pinEnabled: () => invoke<boolean>("pin_enabled"),
-  setPin: (current: string | null, pin: string | null) => invoke<boolean>("set_pin", { current, pin }),
-  unlock: (pin: string) => invoke<boolean>("unlock", { pin }),
-  pinCooldown: () => invoke<number | null>("pin_cooldown"),
-  touchIdStatus: () => invoke<TouchId>("touch_id_status"),
-  setTouchId: (enabled: boolean) => invoke<boolean>("set_touch_id", { enabled }),
-  unlockTouchId: () => invoke<boolean>("unlock_touch_id"),
   refreshMenuBar: () => invoke<void>("refresh_menu_bar"),
   openMainWindow: () => invoke<void>("open_main_window"),
   hideMenuBarPanel: () => invoke<void>("hide_menu_bar_panel"),
   quitApp: () => invoke<void>("quit_app"),
   autostartEnabled: () => invoke<boolean>("autostart_enabled"),
   setAutostart: (enabled: boolean) => invoke<boolean>("set_autostart", { enabled }),
-  syncSettings: () => invoke<SyncInfo>("sync_settings"),
-  saveSyncSettings: (input: SyncInput) => invoke<SyncInfo>("save_sync_settings", { input }),
-  syncNow: (mode: SyncMode) => invoke<SyncReport>("sync_now", { mode }),
-
-  updateStatus: () => invoke<UpdateStatus>("update_status"),
-  checkUpdate: () => invoke<Release | null>("check_update"),
-  installUpdate: () => invoke<void>("install_update"),
-  mcpSetup: () => invoke<McpSetup>("mcp_setup"),
-  mcpInstallClaudeDesktop: () => invoke<void>("mcp_install_claude_desktop"),
   openPath: (path: string) => invoke<void>("open_path", { path }),
   revealDataDir: () => invoke<void>("reveal_data_dir"),
 
@@ -868,8 +804,3 @@ export interface LatexFolder {
   placeholders: Record<string, string[]>;
 }
 
-export function errorMessage(e: unknown): string {
-  if (typeof e === "string") return e;
-  if (e instanceof Error) return e.message;
-  return JSON.stringify(e);
-}

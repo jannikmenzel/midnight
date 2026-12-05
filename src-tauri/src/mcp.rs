@@ -1,26 +1,14 @@
-use std::io::{BufRead, Write};
-use std::path::PathBuf;
-
+use mid_core::commands::unstring_json_args;
 use rusqlite::{params, OptionalExtension};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value};
 
-use crate::commands::{dispatch, unstring_json_args, Access, ToolSpec, TOOLS};
-use crate::db::{self, AppState};
-use crate::error::{msg, AppResult};
-use crate::i18n::{self, tr};
+use crate::commands::TOOLS;
+use crate::db::AppState;
+use crate::error::AppResult;
+use crate::i18n::tr;
 use crate::security::{load_mcp_access, McpAccess};
 
-const PROTOCOL_VERSIONS: &[&str] = &["2025-06-18", "2025-03-26", "2024-11-05"];
-
-const INSTRUCTIONS: &str = "Midnight is a local bookkeeping app for freelancers in Germany. \
-Money amounts are always whole cents (€12.50 = 1250), dates are YYYY-MM-DD. \
-save_* tools create a record without id and update it with id; before changing a record, always read it and write it back in full. \
-Updates with missing fields are rejected. Only draft invoices can be changed or deleted. \
-File paths must be absolute. Resetting all data is only possible inside the app.";
-
-const READ_ONLY_NOTE: &str =
-    " Access is read-only: the user turned off changes in Midnight's settings.";
-const PRIVATE_NOTE: &str = " Customer data is hidden by the user's privacy settings: customer names, addresses and contact details are null, and tools that only return or export customer data are unavailable.";
+const PRIVATE_NOTE: &str = "Customer data is hidden by the user's privacy settings: customer names, addresses and contact details are null, and tools that only return or export customer data are unavailable.";
 
 const PRIVATE_TOOLS: &[&str] = &[
     "list_customers",
@@ -132,55 +120,6 @@ const FULL_WRITES: &[FullWrite] = &[
     },
 ];
 
-fn data_dir() -> AppResult<PathBuf> {
-    if let Some(dir) = std::env::var_os("MIDNIGHT_DATA_DIR") {
-        return Ok(PathBuf::from(dir));
-    }
-    let config: Value = serde_json::from_str(include_str!("../tauri.conf.json"))?;
-    let identifier = config["identifier"].as_str().ok_or_else(|| {
-        msg(tr!(
-            "identifier missing in tauri.conf.json",
-            "identifier fehlt in tauri.conf.json"
-        ))
-    })?;
-    let base = if cfg!(target_os = "macos") {
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support"))
-    } else if cfg!(target_os = "windows") {
-        std::env::var_os("APPDATA").map(PathBuf::from)
-    } else {
-        std::env::var_os("XDG_DATA_HOME")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
-    };
-    let dir = base
-        .ok_or_else(|| {
-            msg(tr!(
-                "Cannot determine the data directory, set MIDNIGHT_DATA_DIR",
-                "Datenverzeichnis nicht ermittelbar, MIDNIGHT_DATA_DIR setzen"
-            ))
-        })?
-        .join(identifier);
-    crate::files::move_legacy_data_dir(&dir)?;
-    Ok(dir)
-}
-
-fn open_state() -> AppResult<AppState> {
-    let dir = data_dir()?;
-    let db_path = dir.join("midnight.db");
-    if !db_path.exists() {
-        return Err(msg(tr!(
-            "No Midnight database found at {}. Please start the app once.",
-            "Keine Midnight-Datenbank unter {} gefunden. Bitte die App einmal starten.",
-            db_path.display()
-        )));
-    }
-    let conn = db::open(&db_path)?;
-    i18n::set_language(&db::load_settings(&conn)?.language);
-    db::localize_default_categories(&conn)?;
-    crate::templates::init(&dir.join("files"), db::legacy_latex_dir(&conn)?)?;
-    AppState::new(conn, dir.join("files"))
-}
-
 fn access_of(state: &AppState) -> McpAccess {
     state
         .conn()
@@ -190,25 +129,6 @@ fn access_of(state: &AppState) -> McpAccess {
             read_only: true,
             private: true,
         })
-}
-
-fn refusal(access: McpAccess, tool: &ToolSpec) -> Option<String> {
-    if tool.access == Access::AppOnly {
-        return None;
-    }
-    if access.read_only && tool.access != Access::Read {
-        return Some(tr!(
-            "Midnight only allows read-only access over MCP. The user can allow changes under Settings → General → MCP server.",
-            "Midnight erlaubt über MCP nur Lesezugriff. Änderungen lassen sich unter Einstellungen → Allgemein → MCP-Server erlauben."
-        ));
-    }
-    if access.private && PRIVATE_TOOLS.contains(&tool.name) {
-        return Some(tr!(
-            "Customer data is protected. The user can turn this off under Settings → General → MCP server.",
-            "Kundendaten sind geschützt. Das lässt sich unter Einstellungen → Allgemein → MCP-Server ausschalten."
-        ));
-    }
-    None
 }
 
 fn hide_customer_fields(value: &mut Value) {
@@ -355,31 +275,6 @@ fn hide_customer_data(
     mask_customer_terms(state, result)
 }
 
-fn tool_list(access: McpAccess) -> Value {
-    let tools: Vec<Value> = TOOLS
-        .iter()
-        .filter(|t| t.access != Access::AppOnly && refusal(access, t).is_none())
-        .map(|t| {
-            let mut schema = (t.input_schema)();
-            if let Some(obj) = schema.as_object_mut() {
-                obj.remove("$schema");
-                obj.remove("title");
-            }
-            json!({
-                "name": t.name,
-                "description": t.description,
-                "inputSchema": schema,
-                "annotations": {
-                    "readOnlyHint": t.access == Access::Read,
-                    "destructiveHint": matches!(t.access, Access::Write | Access::Delete),
-                    "openWorldHint": false,
-                },
-            })
-        })
-        .collect();
-    json!({ "tools": tools })
-}
-
 fn locked_invoice(state: &AppState, name: &str, args: &Value) -> Option<String> {
     let id = match name {
         "delete_invoice" => args["id"].as_str()?,
@@ -447,130 +342,57 @@ fn incomplete_update(name: &str, args: &Value) -> Option<String> {
     })
 }
 
-async fn call_tool(state: &AppState, params: &Value) -> Value {
-    let name = params["name"].as_str().unwrap_or_default();
-    let args = match &params["arguments"] {
-        Value::Null => json!({}),
-        other => other.clone(),
-    };
-    let mut parsed = unstring_json_args(args.clone());
-    let access = access_of(state);
-    let args = if access.private {
-        private_args(name, &mut parsed);
-        parsed.clone()
-    } else {
-        args
-    };
-    let refused = TOOLS
-        .iter()
-        .find(|t| t.name == name)
-        .and_then(|t| refusal(access, t))
-        .or_else(|| locked_invoice(state, name, &parsed))
-        .or_else(|| incomplete_update(name, &parsed));
-    let outcome = match refused {
-        Some(reason) => Err(reason),
-        None => match dispatch(state, name, args).await {
-            Ok(mut result) if access.private => {
-                hide_customer_data(state, name, &parsed, &mut result).map(|_| result)
-            }
-            Err(reason) if access.private => {
-                let mut text = Value::String(reason);
-                Err(match mask_customer_terms(state, &mut text) {
-                    Ok(()) => text.as_str().unwrap_or_default().to_string(),
-                    Err(e) => e,
-                })
-            }
-            other => other,
-        },
-    };
-    match outcome {
-        Ok(result) => json!({
-            "content": [{ "type": "text", "text": serde_json::to_string(&result).unwrap_or_default() }],
-            "isError": false,
-        }),
-        Err(e) => json!({
-            "content": [{ "type": "text", "text": e }],
-            "isError": true,
-        }),
-    }
-}
-
-fn instructions(access: McpAccess) -> String {
-    let mut text = INSTRUCTIONS.to_string();
-    if access.read_only {
-        text.push_str(READ_ONLY_NOTE);
-    }
-    if access.private {
-        text.push_str(PRIVATE_NOTE);
-    }
-    text
-}
-
-pub async fn handle(state: &AppState, request: &Value) -> Option<Value> {
-    let id = request.get("id")?.clone();
-    let params = &request["params"];
-    let result = match request["method"].as_str().unwrap_or_default() {
-        "initialize" => {
-            let requested = params["protocolVersion"].as_str().unwrap_or_default();
-            let version = PROTOCOL_VERSIONS
-                .iter()
-                .find(|v| **v == requested)
-                .unwrap_or(&PROTOCOL_VERSIONS[0]);
-            Ok(json!({
-                "protocolVersion": version,
-                "capabilities": { "tools": {} },
-                "serverInfo": { "name": "midnight", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": instructions(access_of(state)),
-            }))
-        }
-        "ping" => Ok(json!({})),
-        "tools/list" => Ok(tool_list(access_of(state))),
-        "tools/call" => Ok(call_tool(state, params).await),
-        other => Err(
-            json!({ "code": -32601, "message": tr!("Method not supported: {other}", "Methode nicht unterstützt: {other}") }),
-        ),
-    };
-    Some(match result {
-        Ok(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
-        Err(error) => json!({ "jsonrpc": "2.0", "id": id, "error": error }),
+pub fn hidden(state: &AppState, name: &str) -> Option<String> {
+    (access_of(state).private && PRIVATE_TOOLS.contains(&name)).then(|| {
+        tr!(
+            "Customer data is protected. The user can turn this off under Settings → General → MCP server.",
+            "Kundendaten sind geschützt. Das lässt sich unter Einstellungen → Allgemein → MCP-Server ausschalten."
+        )
     })
 }
 
-pub fn serve_stdio() -> AppResult<()> {
-    let state = open_state()?;
-    let runtime = tokio::runtime::Builder::new_current_thread().build()?;
-    let stdin = std::io::stdin();
-    let mut stdout = std::io::stdout();
-    for line in stdin.lock().lines() {
-        let line = line?;
-        if line.trim().is_empty() {
-            continue;
-        }
-        let response = match serde_json::from_str::<Value>(&line) {
-            Ok(request) => runtime.block_on(handle(&state, &request)),
-            Err(e) => Some(
-                json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": e.to_string() } }),
-            ),
-        };
-        if let Some(response) = response {
-            writeln!(stdout, "{response}")?;
-            stdout.flush()?;
-        }
+pub fn before(state: &AppState, name: &str, args: &mut Value) -> Option<String> {
+    let mut parsed = unstring_json_args(args.clone());
+    if access_of(state).private {
+        private_args(name, &mut parsed);
+        *args = parsed.clone();
     }
-    Ok(())
+    locked_invoice(state, name, &parsed).or_else(|| incomplete_update(name, &parsed))
+}
+
+pub fn after(state: &AppState, name: &str, args: &Value, result: &mut Value) -> Result<(), String> {
+    if !access_of(state).private {
+        return Ok(());
+    }
+    hide_customer_data(state, name, &unstring_json_args(args.clone()), result)
+}
+
+pub fn note(state: &AppState) -> Option<String> {
+    access_of(state).private.then(|| PRIVATE_NOTE.to_string())
+}
+
+pub fn dispatch(state: &AppState, name: &str, input: Value) -> Result<Value, String> {
+    crate::commands::dispatch(state, name, input).map_err(|reason| {
+        if !access_of(state).private {
+            return reason;
+        }
+        let mut text = Value::String(reason);
+        match mask_customer_terms(state, &mut text) {
+            Ok(()) => text.as_str().unwrap_or_default().to_string(),
+            Err(e) => e,
+        }
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mid_core::commands::Access;
+    use serde_json::json;
 
     fn state() -> (tempfile::TempDir, AppState) {
         let dir = tempfile::tempdir().unwrap();
-        let state = AppState::new(
-            db::open(&dir.path().join("midnight.db")).unwrap(),
-            dir.path().join("files"),
-        )
-        .unwrap();
+        let state = crate::db::state(dir.path());
         (dir, state)
     }
 
@@ -579,10 +401,7 @@ mod tests {
     }
 
     fn run(state: &AppState, req: Value) -> Option<Value> {
-        tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap()
-            .block_on(handle(state, &req))
+        mid_core::mcp::handle(state, &req)
     }
 
     fn call(state: &AppState, name: &str, arguments: Value) -> Value {
@@ -618,7 +437,7 @@ mod tests {
             request("initialize", json!({ "protocolVersion": "1999-01-01" })),
         )
         .unwrap();
-        assert_eq!(r["result"]["protocolVersion"], PROTOCOL_VERSIONS[0]);
+        assert_eq!(r["result"]["protocolVersion"], "2025-06-18");
     }
 
     #[test]
@@ -1058,11 +877,7 @@ mod tests {
 
     fn set_access(s: &AppState, read_only: bool, private: bool) {
         let access = crate::security::McpAccess { read_only, private };
-        tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap()
-            .block_on(crate::security::save_mcp_access(s, access))
-            .unwrap();
+        tauri::async_runtime::block_on(crate::security::save_mcp_access(s, access)).unwrap();
     }
 
     fn tool_names(s: &AppState) -> Vec<String> {

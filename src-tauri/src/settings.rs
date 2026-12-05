@@ -4,13 +4,12 @@ use crate::error::AppResult;
 pub async fn reset_all_data(state: &AppState) -> AppResult<()> {
     let conn = state.conn()?;
     db::reset(&conn)?;
-    if let Some(dir) = state.files_dir.parent() {
-        crate::sync::forget_state(dir)?;
+    mid_core::sync::forget_state(&state.dir)?;
+    let files_dir = state.files_dir();
+    if files_dir.exists() {
+        std::fs::remove_dir_all(&files_dir)?;
     }
-    if state.files_dir.exists() {
-        std::fs::remove_dir_all(&state.files_dir)?;
-    }
-    db::ensure_file_dirs(&state.files_dir)?;
+    db::ensure_file_dirs(&files_dir)?;
     crate::i18n::set_language(&Settings::default().language);
     Ok(())
 }
@@ -32,10 +31,5 @@ pub async fn save_settings(state: &AppState, mut settings: Settings) -> AppResul
 }
 
 pub async fn data_location(state: &AppState) -> AppResult<String> {
-    Ok(state
-        .files_dir
-        .parent()
-        .unwrap_or(&state.files_dir)
-        .to_string_lossy()
-        .to_string())
+    Ok(state.dir.to_string_lossy().to_string())
 }

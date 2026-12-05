@@ -1,13 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import { AppWindow, Play, Power, Search, Square } from "lucide-react";
-import { api, errorMessage, type Entry, type Project, type WeeklyHours } from "../lib/api";
-import { clock, duration, todayIso } from "../lib/format";
-import { useTick } from "../lib/hooks";
-import { t } from "../lib/i18n";
-import { cx } from "./ui";
+import { errorMessage, clock, duration, todayIso, useTick, t, cx, maskName, usePrivacy } from "@mid/ui";
+import { api, type Entry, type Project, type WeeklyHours } from "../lib/api";
 import { PastWeeksBanner, WeeklyLimitBar } from "./WeeklyLimit";
-import { customer, usePrivacy } from "../lib/privacy";
 
 const CHANGED = "tracker-changed";
 
@@ -190,7 +186,7 @@ export default function MenuBarPanel() {
               >
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-body">{p.name}</div>
-                  {p.customer_name && <div className="truncate text-xs text-muted">{customer(p.customer_name)}</div>}
+                  {p.customer_name && <div className="truncate text-xs text-muted">{maskName(p.customer_name)}</div>}
                 </div>
                 {active ? (
                   <span className="text-xs text-neg">{t("Running")}</span>

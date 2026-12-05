@@ -1,11 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, CalendarClock, Info } from "lucide-react";
-import { api, errorMessage, type Forecast, type ForecastItem } from "../lib/api";
-import { date, money } from "../lib/format";
+import { errorMessage, date, money, Badge, Button, Card, Empty, InfoDialog, Skeleton, cx, useToast, locale, t, maskName, maskText } from "@mid/ui";
+import { api, type Forecast, type ForecastItem } from "../lib/api";
 import { useApp } from "../lib/nav";
-import { Badge, Button, Card, Empty, InfoDialog, Skeleton, cx, useToast } from "./ui";
-import { locale, t } from "../lib/i18n";
-import { customer, maskText } from "../lib/privacy";
 
 const hrs = (h: number) => `${h.toLocaleString(locale(), { maximumFractionDigits: 1 })} ${t("hrs")}`;
 
@@ -173,7 +170,7 @@ export function TaxForecast({ year }: { year: number }) {
                       <span className="truncate">{it.label}</span>
                       {it.detail && <Badge className="tabular font-normal">{maskText(it.detail)}</Badge>}
                     </div>
-                    <div className="truncate text-xs text-muted">{customer(it.customer)}</div>
+                    <div className="truncate text-xs text-muted">{maskName(it.customer)}</div>
                   </td>
                   <td className="px-4 py-2 text-xs whitespace-nowrap text-muted">{KIND_LABELS[it.kind]}</td>
                   <td className={cx("tabular px-4 py-2 text-right whitespace-nowrap", it.out ? "text-neg" : "text-pos")}>
@@ -226,7 +223,7 @@ export function TaxForecast({ year }: { year: number }) {
                   <td className="w-full max-w-0 px-4 py-2">
                     <div className="truncate">{p.name}</div>
                     <div className="truncate text-xs text-muted">
-                      {customer(p.customer)} · {p.fixed_price ? t("Fixed price") : t("Hourly")}
+                      {maskName(p.customer)} · {p.fixed_price ? t("Fixed price") : t("Hourly")}
                       {!p.billable && ` · ${t("not billable")}`}
                     </div>
                   </td>

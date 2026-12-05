@@ -225,7 +225,7 @@ pub async fn add_receipts(
 ) -> AppResult<usize> {
     let stored = paths
         .iter()
-        .map(|p| store_file(&state.files_dir, "receipts", p))
+        .map(|p| store_file(&state.files_dir(), "receipts", p))
         .collect::<AppResult<Vec<_>>>()?;
     let conn = state.conn()?;
     for f in &stored {

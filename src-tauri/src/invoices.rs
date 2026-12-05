@@ -361,9 +361,9 @@ pub async fn save_invoice(state: &AppState, input: InvoiceInput) -> AppResult<In
     let is_new = input.id.is_none();
     let id = upsert_invoice(&conn, &settings, &input)?;
     if is_new && !input.tracker_entry_ids.is_empty() {
-        timesheet_after_create(&conn, &state.files_dir, &id);
+        timesheet_after_create(&conn, &state.files_dir(), &id);
     }
-    sync_vault(&conn, &state.files_dir, &id, true);
+    sync_vault(&conn, &state.files_dir(), &id, true);
     let invoice = load_invoice(&conn, &id)?;
     if is_new {
         activities::log(
@@ -428,7 +428,7 @@ pub async fn set_invoice_status(
     let conn = state.conn()?;
     apply_status(&conn, &id, &status, paid_at.as_deref())?;
     mark_overdue(&conn)?;
-    sync_vault(&conn, &state.files_dir, &id, false);
+    sync_vault(&conn, &state.files_dir(), &id, false);
     let invoice = load_invoice(&conn, &id)?;
     let number = &invoice.invoice_number;
     let message = match status.as_str() {
@@ -470,7 +470,7 @@ pub async fn delete_invoice(state: &AppState, id: String) -> AppResult<()> {
     ] {
         remove_file_quietly(
             &state
-                .files_dir
+                .files_dir()
                 .join("invoices")
                 .join(name)
                 .to_string_lossy(),
@@ -627,15 +627,13 @@ pub fn timesheet_after_create(conn: &Connection, files_dir: &std::path::Path, id
 
 pub async fn render_invoice_timesheet(state: &AppState, id: String) -> AppResult<Option<String>> {
     let conn = state.conn()?;
-    Ok(
-        render_timesheet_for(&conn, &state.files_dir, &id)?
-            .map(|p| p.to_string_lossy().to_string()),
-    )
+    Ok(render_timesheet_for(&conn, &state.files_dir(), &id)?
+        .map(|p| p.to_string_lossy().to_string()))
 }
 
 pub async fn render_invoice_pdf(state: &AppState, id: String) -> AppResult<RenderedPdf> {
     let conn = state.conn()?;
-    render_pdf_for(&conn, &state.files_dir, &id)
+    render_pdf_for(&conn, &state.files_dir(), &id)
 }
 
 pub async fn export_invoice_pdf(
@@ -644,7 +642,7 @@ pub async fn export_invoice_pdf(
     target: String,
 ) -> AppResult<Option<String>> {
     let conn = state.conn()?;
-    let rendered = render_pdf_for(&conn, &state.files_dir, &id)?;
+    let rendered = render_pdf_for(&conn, &state.files_dir(), &id)?;
     std::fs::copy(&rendered.path, target)?;
     Ok(rendered.e_invoice_warning)
 }

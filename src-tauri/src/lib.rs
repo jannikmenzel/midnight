@@ -17,17 +17,14 @@ mod jobs;
 mod latex;
 mod ledger;
 mod mcp;
-mod mcp_setup;
 mod migrations;
 mod places;
 mod products;
 mod reports;
 mod schedule;
 mod search;
-mod secrets;
 mod security;
 mod settings;
-mod sync;
 mod tax;
 mod tax_export;
 mod templates;
@@ -35,18 +32,61 @@ mod tracker;
 #[cfg(any(target_os = "macos", test))]
 mod tray;
 mod units;
-mod updater;
 mod util;
 mod vat;
 mod vault;
 
+use mid_core::{Config, Hooks, McpConfig, McpHooks, SyncKind, UpdaterConfig};
 use tauri::Manager;
 
+const MCP_INSTRUCTIONS: &str = "Midnight is a local bookkeeping app for freelancers in Germany. \
+Money amounts are always whole cents (€12.50 = 1250), dates are YYYY-MM-DD. \
+save_* tools create a record without id and update it with id; before changing a record, always read it and write it back in full. \
+Updates with missing fields are rejected. Only draft invoices can be changed or deleted. \
+File paths must be absolute. Resetting all data is only possible inside the app.";
+
+pub static CONFIG: Config = Config {
+    name: "Midnight",
+    slug: "midnight",
+    identifier: "app.midnight",
+    version: env!("CARGO_PKG_VERSION"),
+    migrations: migrations::ALL,
+    sync: SyncKind::Archive {
+        skip: &["previews"],
+    },
+    mcp: McpConfig {
+        instructions: MCP_INSTRUCTIONS,
+        tools: commands::TOOLS,
+        dispatch: mcp::dispatch,
+        full_writes: &[],
+        hooks: McpHooks {
+            hidden: Some(mcp::hidden),
+            before: Some(mcp::before),
+            after: Some(mcp::after),
+            note: Some(mcp::note),
+        },
+    },
+    updater: UpdaterConfig {
+        latest: "https://github.com/jannikmenzel/midnight/releases/latest/download/latest.json",
+        apk: "",
+        changelog: include_str!("../../CHANGELOG.md"),
+    },
+    hooks: Hooks {
+        after_open: Some(db::after_open),
+        after_restore: Some(db::after_restore),
+    },
+};
+
+pub fn init() {
+    mid_core::init(&CONFIG);
+}
+
 pub fn run_mcp() {
-    if let Err(e) = mcp::serve_stdio() {
-        eprintln!("[mcp] {e}");
-        std::process::exit(1);
+    init();
+    if let Ok(dir) = mid_core::mcp::data_dir() {
+        let _ = files::move_legacy_data_dir(&dir);
     }
+    mid_core::mcp::run(&CONFIG)
 }
 
 #[cfg(target_os = "macos")]
@@ -145,64 +185,36 @@ fn close_or_quit(app: &tauri::AppHandle) {
     app.exit(0);
 }
 
-static MAIN_REVEAL: std::sync::Mutex<(bool, bool)> = std::sync::Mutex::new((false, false));
-
-fn reveal_main(app: &tauri::AppHandle, loaded: bool, requested: bool) {
-    let mut state = MAIN_REVEAL.lock().unwrap_or_else(|e| e.into_inner());
-    state.0 |= loaded;
-    state.1 |= requested;
-    if state.0 && state.1 {
-        state.1 = false;
-        if let Some(w) = app.get_webview_window("main") {
-            let _ = w.show();
-        }
-    }
-}
-
 pub fn run() {
-    let builder = tauri::Builder::default();
+    init();
+    let builder = mid_core::builder();
     #[cfg(not(debug_assertions))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
         desktop::open_main_window(app.clone())
     }));
     builder
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![desktop::BACKGROUND_ARG]),
         ))
         .setup(|app| {
-            let data_dir = app.path().app_data_dir()?;
-            files::move_legacy_data_dir(&data_dir)?;
-            std::fs::create_dir_all(&data_dir)?;
-            let conn = db::open(&data_dir.join("midnight.db"))?;
-            let settings = db::load_settings(&conn)?;
-            i18n::set_language(&settings.language);
-            db::localize_default_categories(&conn)?;
-            templates::init(&data_dir.join("files"), db::legacy_latex_dir(&conn)?)?;
-            let state = db::AppState::new(conn, data_dir.join("files"))?;
-            jobs::spawn(state.db.clone(), state.files_dir.clone(), data_dir.clone());
+            files::move_legacy_data_dir(&app.path().app_data_dir()?)?;
+            mid_core::setup(app)?;
+            let state = app.state::<db::AppState>().inner().clone();
+            security::move_lock_to_file(&state)?;
+            let settings = db::load_settings(&*state.conn()?)?;
+            jobs::spawn(state.clone());
             #[cfg(target_os = "macos")]
             {
                 tray::init(app.handle(), state.db.clone())?;
                 app.set_menu(app_menu(app.handle())?)?;
             }
-            app.manage(state);
-            app.manage(updater::UpdateState::default());
-            updater::spawn(app.handle().clone());
             let args: Vec<String> = std::env::args().collect();
             if desktop::starts_in_background(&args, &settings) {
+                mid_core::desktop::keep_hidden();
                 #[cfg(target_os = "macos")]
                 app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-            } else {
-                reveal_main(app.handle(), false, true);
-                let handle = app.handle().clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_millis(1500));
-                    reveal_main(&handle, true, false);
-                });
             }
             Ok(())
         })
@@ -210,7 +222,7 @@ pub fn run() {
             if webview.label() == "main"
                 && payload.event() == tauri::webview::PageLoadEvent::Finished
             {
-                reveal_main(webview.app_handle(), true, false);
+                mid_core::desktop::page_loaded(webview.app_handle());
             }
         })
         .on_menu_event(|app, event| {
@@ -235,31 +247,79 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while running Midnight")
         .run(|app, event| {
-            #[cfg(desktop)]
-            if let tauri::RunEvent::ExitRequested { api, code, .. } = &event {
-                static CHECKED: std::sync::atomic::AtomicBool =
-                    std::sync::atomic::AtomicBool::new(false);
-                if !CHECKED.swap(true, std::sync::atomic::Ordering::SeqCst) {
-                    if let Ok(dir) = sync::data_dir(app) {
-                        if sync::has_changes(&app.state::<db::AppState>(), &dir) {
-                            api.prevent_exit();
-                            let app = app.clone();
-                            let code = code.unwrap_or(0);
-                            std::thread::spawn(move || {
-                                let _ =
-                                    sync::run(&app.state::<db::AppState>(), &dir, sync::Mode::Auto);
-                                app.exit(code);
-                            });
-                            return;
-                        }
-                    }
-                }
-            }
+            mid_core::on_event(app, &event);
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = event {
                 tray::show_main(app);
             }
-            #[cfg(not(target_os = "macos"))]
-            let _ = (app, event);
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use mid_core::SyncKind;
+    use serde_json::Value;
+
+    #[test]
+    fn the_config_matches_tauri_conf() {
+        let conf: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(conf["identifier"], super::CONFIG.identifier);
+        assert_eq!(conf["productName"], super::CONFIG.name);
+        assert_eq!(conf["version"], super::CONFIG.version);
+        assert_eq!(
+            conf["plugins"]["updater"]["endpoints"][0],
+            super::CONFIG.updater.latest
+        );
+    }
+
+    #[test]
+    fn data_keeps_the_names_of_earlier_versions() {
+        crate::init();
+        let config = mid_core::config();
+        assert_eq!(config.db_file(), "midnight.db");
+        assert_eq!(
+            config.mcp_binary(),
+            if cfg!(windows) {
+                "midnight-mcp.exe"
+            } else {
+                "midnight-mcp"
+            }
+        );
+        assert_eq!(config.data_dir_env(), "MIDNIGHT_DATA_DIR");
+        assert_eq!(
+            config.sync,
+            SyncKind::Archive {
+                skip: &["previews"]
+            }
+        );
+    }
+
+    #[test]
+    fn opening_the_data_prepares_files_and_the_kit_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let state = crate::db::state(dir.path());
+            let conn = state.conn().unwrap();
+            let mut settings = crate::db::load_settings(&conn).unwrap();
+            settings.check_updates = false;
+            crate::db::store_settings(&conn, &settings).unwrap();
+            conn.execute(
+                "DELETE FROM settings WHERE key IN ('language', 'check_updates')",
+                [],
+            )
+            .unwrap();
+        }
+        let state = crate::db::state(dir.path());
+        let conn = state.conn().unwrap();
+        assert_eq!(
+            mid_core::settings::get(&conn, "language")
+                .unwrap()
+                .as_deref(),
+            Some("en")
+        );
+        assert!(!mid_core::settings::flag(&conn, "check_updates", true).unwrap());
+        for sub in ["vault", "receipts", "invoices", "previews", "latex"] {
+            assert!(state.files_dir().join(sub).is_dir(), "{sub}");
+        }
+    }
 }

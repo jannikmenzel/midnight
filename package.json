@@ -25,12 +25,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "dmg:background": "src-tauri/dmg/render.sh",
-    "sky:render": "node scripts/render-sky.mjs",
+    "sky:render": "mid-render-sky sky.json public",
     "prepare": "husky"
   },
   "dependencies": {
-    "@fontsource-variable/jetbrains-mono": "^5.3.0",
-    "@fontsource/hedvig-letters-serif": "^5.3.0",
+    "@mid/ui": "file:../mid/packages/mid-ui",
     "@tauri-apps/api": "^2.2.0",
     "@tauri-apps/plugin-dialog": "^2.2.0",
     "lucide-react": "^0.460.0",

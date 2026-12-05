@@ -83,7 +83,7 @@ pub fn remove_file_quietly(path: &str) {
 pub async fn open_path(app: AppHandle, state: State<'_, AppState>, path: String) -> AppResult<()> {
     let canonical =
         std::fs::canonicalize(&path).ctx(&tr!("File not found", "Datei nicht gefunden"))?;
-    let root = std::fs::canonicalize(&state.files_dir)
+    let root = std::fs::canonicalize(state.files_dir())
         .ctx(&tr!("Files folder is missing", "Dateiordner fehlt"))?;
     if !canonical.starts_with(&root) {
         return Err(msg(tr!(
@@ -98,7 +98,7 @@ pub async fn open_path(app: AppHandle, state: State<'_, AppState>, path: String)
 
 #[tauri::command]
 pub async fn reveal_latex_dir(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
-    let dir = crate::templates::ensure(&state.files_dir)?;
+    let dir = crate::templates::ensure(&state.files_dir())?;
     app.opener()
         .open_path(dir.to_string_lossy().to_string(), None::<&str>)
         .ctx(&tr!("Opening folder", "Ordner öffnen"))
@@ -107,6 +107,9 @@ pub async fn reveal_latex_dir(app: AppHandle, state: State<'_, AppState>) -> App
 #[tauri::command]
 pub async fn reveal_data_dir(app: AppHandle, state: State<'_, AppState>) -> AppResult<()> {
     app.opener()
-        .open_path(state.files_dir.to_string_lossy().to_string(), None::<&str>)
+        .open_path(
+            state.files_dir().to_string_lossy().to_string(),
+            None::<&str>,
+        )
         .ctx(&tr!("Opening folder", "Ordner öffnen"))
 }

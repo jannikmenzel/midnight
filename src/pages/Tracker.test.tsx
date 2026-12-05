@@ -1,9 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Settings } from "../lib/api";
+import { MomentProvider, ToastProvider } from "@mid/ui";
+import { type Settings } from "../lib/api";
 import { AppContext } from "../lib/nav";
-import { MomentProvider } from "../components/ActionMoment";
-import { ToastProvider } from "../components/ui";
 import Tracker from "./Tracker";
 
 const mocks = vi.hoisted(() => ({

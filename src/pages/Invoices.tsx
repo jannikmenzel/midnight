@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
 import { FileText, Package, Plus } from "lucide-react";
-import { api, errorMessage, type Product, type TrackerInvoiceDraft } from "../lib/api";
-import { centsToInput, date, HOURS, money, parseMoney } from "../lib/format";
-import { useAsync, useDebounced } from "../lib/hooks";
+import { errorMessage, centsToInput, date, money, parseMoney, useAsync, useDebounced, AnimatedMoney, Button, Card, CurrencySelect, Dialog, Empty, ErrorNote, Field, Input, Kpi, PageHeader, Select, Skeleton, Tabs, useToast, t, maskName } from "@mid/ui";
+import { StatusBadge } from "../components/StatusBadge";
+import { api, type Product, type TrackerInvoiceDraft } from "../lib/api";
+import { HOURS } from "../lib/format";
 import { useApp } from "../lib/nav";
-import { AnimatedMoney, Button, Card, CurrencySelect, Dialog, Empty, ErrorNote, Field, Input, Kpi, PageHeader, Select, Skeleton, StatusBadge, Tabs, useToast } from "../components/ui";
 import { InvoiceEditor } from "./InvoiceEditor";
 import { UnitSelect, useUnits } from "../components/fields";
-import { t } from "../lib/i18n";
-import { customer } from "../lib/privacy";
 
 type Tab = "invoices" | "products";
 
@@ -231,7 +229,7 @@ export default function Invoices() {
                       <td className="tabular py-2.5 pl-4">
                         {inv.invoice_number}
                       </td>
-                      <td className="py-2.5">{customer(inv.customer_name) ?? <span className="text-muted">{t("No customer")}</span>}</td>
+                      <td className="py-2.5">{maskName(inv.customer_name) ?? <span className="text-muted">{t("No customer")}</span>}</td>
                       <td className="tabular-nums py-2.5 text-muted">{date(inv.issue_date)}</td>
                       <td className="tabular-nums py-2.5 text-muted">{date(inv.due_date)}</td>
                       <td className="py-2.5">

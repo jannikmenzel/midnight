@@ -67,7 +67,7 @@ fn map_row(r: &rusqlite::Row, snippet: Option<String>) -> rusqlite::Result<Docum
 pub async fn vault_upload(state: &AppState, paths: Vec<String>) -> AppResult<usize> {
     let stored = paths
         .iter()
-        .map(|p| store_file(&state.files_dir, "vault", p))
+        .map(|p| store_file(&state.files_dir(), "vault", p))
         .collect::<AppResult<Vec<_>>>()?;
     let conn = state.conn()?;
     for f in &stored {

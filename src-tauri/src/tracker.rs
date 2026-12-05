@@ -832,7 +832,7 @@ pub async fn export_timesheet(
             "In diesem Zeitraum gibt es keine abgeschlossenen Zeiteinträge"
         )));
     }
-    let tc = crate::latex::toolchain(&state.files_dir).map_err(msg)?;
+    let tc = crate::latex::toolchain(&state.files_dir()).map_err(msg)?;
     crate::latex::render_timesheet(
         &tc,
         &entries,
@@ -920,7 +920,7 @@ pub async fn invoice_unbilled_for_customer(
 ) -> AppResult<Invoice> {
     let conn = state.conn()?;
     let id = invoice_unbilled(&conn, &customer_id)?;
-    crate::invoices::timesheet_after_create(&conn, &state.files_dir, &id);
+    crate::invoices::timesheet_after_create(&conn, &state.files_dir(), &id);
     load_invoice(&conn, &id)
 }
 
@@ -1166,8 +1166,7 @@ mod tests {
         let state = AppState::new(
             crate::db::open_in_memory().unwrap(),
             dir.path().to_path_buf(),
-        )
-        .unwrap();
+        );
         state
             .conn()
             .unwrap()
@@ -1201,7 +1200,7 @@ mod tests {
     #[test]
     fn only_completing_sets_the_end_and_reopening_restores_the_plan() {
         let dir = std::env::temp_dir().join(format!("midnight-project-{}", new_id()));
-        let state = AppState::new(crate::db::open_in_memory().unwrap(), dir.clone()).unwrap();
+        let state = AppState::new(crate::db::open_in_memory().unwrap(), dir.clone());
         let input = |status: &str| ProjectInput {
             id: Some("p".into()),
             name: "Website".into(),

@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
 use serde::Serialize;
@@ -48,11 +48,11 @@ pub fn run_once(db: &Db, files_dir: &Path) -> AppResult<JobReport> {
     })
 }
 
-pub fn spawn(db: Db, files_dir: PathBuf, data_dir: PathBuf) {
+pub fn spawn(state: AppState) {
     std::thread::spawn(move || {
-        crate::sync::wait_for_first_sync(&data_dir);
+        mid_core::sync::wait_for_first_sync(&state.dir);
         loop {
-            if let Err(e) = run_once(&db, &files_dir) {
+            if let Err(e) = run_once(&state.db, &state.files_dir()) {
                 eprintln!("[jobs] {e}");
             }
             std::thread::sleep(INTERVAL);
@@ -61,5 +61,5 @@ pub fn spawn(db: Db, files_dir: PathBuf, data_dir: PathBuf) {
 }
 
 pub async fn run_jobs_now(state: &AppState) -> AppResult<JobReport> {
-    run_once(&state.db, &state.files_dir)
+    run_once(&state.db, &state.files_dir())
 }

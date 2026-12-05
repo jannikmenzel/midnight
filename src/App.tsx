@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
   ArrowLeftRight,
@@ -7,21 +7,50 @@ import {
   FileText,
   FolderLock,
   LayoutDashboard,
+  Plus,
   Search,
   Settings as SettingsIcon,
   Timer,
+  Upload,
+  User,
   Users,
 } from "lucide-react";
-import { api, type Entry, type Settings } from "./lib/api";
-import { clock } from "./lib/format";
-import { useTick } from "./lib/hooks";
-import { AppContext, TIMER_EVENT, UPDATE_EVENT, useMenuBarTimerChanged, type Route, type RouteParams, type Theme } from "./lib/nav";
-import { cx } from "./components/ui";
-import { CommandPalette } from "./components/CommandPalette";
-import { SyncConflict } from "./components/SyncConflict";
-import { useAutoSync } from "./lib/sync";
+import {
+  clock,
+  cx,
+  date,
+  dismissSplash,
+  isLang,
+  isMasked,
+  keys,
+  lang,
+  maskName,
+  maskText,
+  money,
+  navigateTo,
+  setLang,
+  setMaskedNames,
+  startHistory,
+  t,
+  useDarkMode,
+  useInstalledNotice,
+  usePrivacy,
+  useTheme,
+  useAutoSync,
+  useTick,
+  useUpdate,
+  CommandPalette,
+  LockScreen,
+  PIN_CHANGED,
+  SyncConflict,
+  UPDATE_EVENT,
+  UpdateHint,
+  type PaletteItem,
+  type RouteParams,
+} from "@mid/ui";
+import { api, type Entry, type SearchHit, type Settings } from "./lib/api";
+import { AppContext, TIMER_EVENT, useMenuBarTimerChanged, type Route } from "./lib/nav";
 import { NotificationsButton, NotificationsPanel, useNotifications } from "./components/Notifications";
-import { UpdateHint, useUpdate } from "./components/Update";
 import { Tour } from "./components/Tour";
 import { tourDone } from "./lib/tour";
 import Overview from "./pages/Overview";
@@ -34,11 +63,6 @@ import Vault from "./pages/Vault";
 import Reports from "./pages/Reports";
 import SettingsPage from "./pages/Settings";
 import Onboarding from "./pages/Onboarding";
-import { isLang, lang, setLang, t } from "./lib/i18n";
-import { dismissSplash } from "./lib/splash";
-import { keys } from "./lib/platform";
-import { isMasked, setCustomerNames, usePrivacy } from "./lib/privacy";
-import { LockScreen, PIN_CHANGED } from "./components/LockScreen";
 
 const NAV: { route: Route; label: string; icon: ReactNode }[] = [
   { route: "overview", label: t("Overview"), icon: <LayoutDashboard className="size-4" /> },
@@ -50,15 +74,21 @@ const NAV: { route: Route; label: string; icon: ReactNode }[] = [
   { route: "reports", label: t("Reports"), icon: <BarChart3 className="size-4" /> },
 ];
 
-function readTheme(): Theme {
-  try {
-    return (localStorage.getItem("theme") as Theme) || "system";
-  } catch {
-    return "system";
-  }
-}
+const PALETTE_MASK = { hide: t("Hide amounts and customer names"), show: t("Show amounts and customer names"), before: "a-tour" };
 
-const DARK_QUERY = "(prefers-color-scheme: dark)";
+const reloadWindow = () => window.location.reload();
+
+const ONE_SHOT = new Set(["new", "open", "upload"]);
+
+const lasting = (params: RouteParams): RouteParams => Object.fromEntries(Object.entries(params).filter(([k]) => !ONE_SHOT.has(k)));
+
+const KIND: Record<SearchHit["kind"], { group: string; route: Route; icon: ReactNode }> = {
+  expense: { group: t("Expenses"), route: "ledger", icon: <ArrowLeftRight className="size-4" /> },
+  invoice: { group: t("Invoices"), route: "invoices", icon: <FileText className="size-4" /> },
+  customer: { group: t("Customers"), route: "customers", icon: <User className="size-4" /> },
+  project: { group: t("Projects"), route: "tracker", icon: <Timer className="size-4" /> },
+  document: { group: "Vault", route: "vault", icon: <FolderLock className="size-4" /> },
+};
 
 function RunningTimerChip({ onOpen }: { onOpen: () => void }) {
   const [entry, setEntry] = useState<Entry | null>(null);
@@ -97,8 +127,7 @@ export default function App() {
   const [visit, setVisit] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(() => !tourDone());
-  const [theme, setTheme] = useState<Theme>(readTheme);
-  const [systemDark, setSystemDark] = useState(() => window.matchMedia(DARK_QUERY).matches);
+  const [theme, setTheme] = useTheme();
   const [locked, setLocked] = useState<boolean | null>(null);
   const pinOn = useRef(false);
   const [splashGone, setSplashGone] = useState(false);
@@ -106,9 +135,10 @@ export default function App() {
   const mainRef = useRef<HTMLElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
   const notifications = useNotifications();
-  const update = useUpdate(locked === false);
+  const update = useUpdate();
+  useInstalledNotice(update.current, locked === false);
+  useDarkMode();
   const { setOpen: setNotificationsOpen } = notifications;
-  const dark = theme === "dark" || (theme === "system" && systemDark);
 
   const reloadSettings = useCallback(async () => {
     try {
@@ -124,7 +154,7 @@ export default function App() {
     reloadSettings();
   }, [reloadSettings]);
 
-  useAutoSync();
+  useAutoSync(reloadWindow);
 
   useEffect(() => {
     api
@@ -151,7 +181,7 @@ export default function App() {
     if (!masked || locked !== false) return;
     api
       .listCustomers(undefined, true)
-      .then((list) => setCustomerNames(list.flatMap((c) => [c.name, c.contact ?? "", ...(c.contacts ?? []).map((k) => k.name ?? "")])))
+      .then((list) => setMaskedNames(list.flatMap((c) => [c.name, c.contact ?? "", ...(c.contacts ?? []).map((k) => k.name ?? "")])))
       .catch(() => {});
   }, [masked, locked, visit]);
 
@@ -160,38 +190,12 @@ export default function App() {
   }, [settings, locked, loadError]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem("theme", theme);
-    } catch {
-    }
-  }, [theme]);
-
-  useEffect(() => {
     document.documentElement.lang = lang();
   }, []);
 
   useLayoutEffect(() => {
-    const root = document.documentElement;
-    if (root.classList.contains("dark") === dark) return;
-    root.classList.add("theme-switching");
-    root.classList.toggle("dark", dark);
-    const frame = requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switching")));
-    return () => {
-      cancelAnimationFrame(frame);
-      root.classList.remove("theme-switching");
-    };
-  }, [dark]);
-
-  useLayoutEffect(() => {
     mainRef.current?.scrollTo(0, 0);
   }, [visit]);
-
-  useEffect(() => {
-    const mq = window.matchMedia(DARK_QUERY);
-    const onChange = () => setSystemDark(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -218,11 +222,49 @@ export default function App() {
     return () => window.removeEventListener(UPDATE_EVENT, open);
   }, [setNotificationsOpen]);
 
-  const go = useCallback((r: Route, p: RouteParams = {}) => {
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+
+  const show = useCallback((r: Route, p: RouteParams) => {
     setRoute(r);
     setParams(p);
     setVisit((v) => v + 1);
   }, []);
+
+  const go = useCallback(
+    (r: Route, p: RouteParams = {}) => {
+      navigateTo(r, lasting(p));
+      show(r, p);
+    },
+    [show],
+  );
+
+  useEffect(() => startHistory("overview", (r, p) => show(r as Route, lasting(p))), [show]);
+
+  const paletteItems: PaletteItem[] = useMemo(
+    () => [
+      { id: "a-invoice", group: t("Actions"), title: t("New invoice"), icon: <Plus className="size-4" />, run: () => go("invoices", { new: "1" }) },
+      { id: "a-expense", group: t("Actions"), title: t("Record expense"), icon: <Plus className="size-4" />, run: () => go("ledger", { new: "1" }) },
+      { id: "a-receipt", group: t("Actions"), title: t("Upload receipt"), icon: <Upload className="size-4" />, run: () => go("ledger", { upload: "1" }) },
+      { id: "a-timer", group: t("Actions"), title: t("Open time tracking"), icon: <Timer className="size-4" />, run: () => go("tracker") },
+      { id: "a-customer", group: t("Actions"), title: t("New customer"), icon: <User className="size-4" />, run: () => go("customers", { new: "1" }) },
+      { id: "a-tour", group: t("Actions"), title: t("Start tutorial"), icon: <CircleHelp className="size-4" />, run: () => setTourOpen(true) },
+    ],
+    [go],
+  );
+
+  const search = useCallback(
+    async (q: string): Promise<PaletteItem[]> =>
+      (await api.search(q)).map((h) => ({
+        id: `${h.kind}-${h.id}`,
+        group: KIND[h.kind].group,
+        title: h.kind === "customer" ? (maskName(h.title) ?? "") : maskText(h.title),
+        subtitle: h.kind === "invoice" || h.kind === "customer" ? maskName(h.subtitle) : maskText(h.subtitle ?? ""),
+        meta: [h.date ? date(h.date) : null, h.amount_cents !== null ? money(h.amount_cents, h.currency ?? "EUR") : null].filter(Boolean).join(" · "),
+        icon: KIND[h.kind].icon,
+        run: () => go(KIND[h.kind].route, { open: h.id }),
+      })),
+    [go],
+  );
 
   if (loadError) {
     return (
@@ -339,9 +381,9 @@ export default function App() {
         </div>
       </div>
       <NotificationsPanel state={notifications} update={update} />
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} onStartTour={() => setTourOpen(true)} />
+      <CommandPalette open={paletteOpen} onClose={closePalette} items={paletteItems} search={search} placeholder={t("Expenses, invoices, customers, projects, documents…")} mask={PALETTE_MASK} />
       <Tour open={tourOpen} onClose={() => setTourOpen(false)} />
-      <SyncConflict />
+      <SyncConflict onDownloaded={reloadWindow} />
     </AppContext.Provider>
   );
 }

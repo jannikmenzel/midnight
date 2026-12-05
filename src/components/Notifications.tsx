@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bell } from "lucide-react";
+import { Bell, Download } from "lucide-react";
+import { relativeTime, maskText, Badge, Button, cx, Sheet, t, type UpdateState } from "@mid/ui";
 import { api, type Activity } from "../lib/api";
-import { relativeTime } from "../lib/format";
-import { maskText } from "../lib/privacy";
-import { Button, cx, Sheet } from "./ui";
-import { t } from "../lib/i18n";
-import { UpdateItem, type UpdateState } from "./Update";
+
+const HEADINGS: Record<string, string> = {
+  Added: t("New"),
+  Changed: t("Changed"),
+  Fixed: t("Fixed"),
+  Removed: t("Removed"),
+};
 
 export function useNotifications() {
   const [open, setOpen] = useState(false);
@@ -83,5 +86,39 @@ export function NotificationsPanel({ state, update }: { state: NotificationsStat
         ))}
       </ul>
     </Sheet>
+  );
+}
+
+function UpdateItem({ update }: { update: UpdateState }) {
+  const release = update.available;
+  if (!release) return null;
+  return (
+    <li className="flex gap-3 border-b border-line bg-subtle px-4 py-3">
+      <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-info" />
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <span className="flex items-center gap-2 text-body font-medium">
+          {t("Update available")}
+          <Badge tone="info">{release.version}</Badge>
+        </span>
+        {release.notes.map((section, i) => (
+          <section key={i} className="flex flex-col gap-1.5">
+            {section.title && <h3 className="text-2xs font-semibold tracking-wide text-muted uppercase">{HEADINGS[section.title] ?? section.title}</h3>}
+            <ul className="flex flex-col gap-1">
+              {section.items.map((item, j) => (
+                <li key={j} className="flex gap-2 text-body" data-selectable>
+                  <span className="mt-2 size-1 shrink-0 rounded-full bg-muted" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <div>
+          <Button size="sm" variant="primary" icon={<Download className="size-3.5" />} loading={update.installing} onClick={update.install}>
+            {t("Update now")}
+          </Button>
+        </div>
+      </div>
+    </li>
   );
 }

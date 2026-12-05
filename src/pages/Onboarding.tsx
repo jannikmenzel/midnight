@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { api, errorMessage, type Settings } from "../lib/api";
-import { Button, CurrencySelect, ErrorNote, Field, Input, Select, Toggle } from "../components/ui";
+import { errorMessage, Button, CurrencySelect, ErrorNote, Field, Input, Select, Toggle, isLang, lang, LANGUAGES, setLang, t } from "@mid/ui";
+import { api, type Settings } from "../lib/api";
 import { CountrySelect, PlaceInput } from "../components/fields";
-import { isLang, lang, LANGUAGES, setLang, t } from "../lib/i18n";
 
 const DEFAULT_NOTE = "Thank you for your business.";
 
