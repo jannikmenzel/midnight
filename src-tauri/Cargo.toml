@@ -39,4 +39,5 @@ zip = { version = "4", default-features = false, features = ["deflate-flate2-zli
 tauri-plugin-single-instance = "2"
 
 [dev-dependencies]
+mid-core = { path = "../../mid/crates/mid-core", features = ["memory-secrets"] }
 tempfile = "3"
